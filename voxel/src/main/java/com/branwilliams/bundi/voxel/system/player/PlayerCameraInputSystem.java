@@ -7,7 +7,7 @@ import com.branwilliams.bundi.engine.ecs.matchers.ClassComponentMatcher;
 import com.branwilliams.bundi.engine.shader.Camera;
 import com.branwilliams.bundi.engine.shader.Transformable;
 import com.branwilliams.bundi.engine.systems.MouseControlSystem;
-import com.branwilliams.bundi.voxel.scene.VoxelScene;
+import com.branwilliams.bundi.voxel.scene.VoxelPlayGameScene;
 import com.branwilliams.bundi.voxel.components.CameraComponent;
 import com.branwilliams.bundi.voxel.components.PlayerState;
 
@@ -19,7 +19,7 @@ import com.branwilliams.bundi.voxel.components.PlayerState;
  */
 public class PlayerCameraInputSystem extends MouseControlSystem {
 
-    public PlayerCameraInputSystem(VoxelScene scene) {
+    public PlayerCameraInputSystem(VoxelPlayGameScene scene) {
         super(scene, scene, new ClassComponentMatcher(Transformable.class, PlayerState.class, CameraComponent.class));
     }
 

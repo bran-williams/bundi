@@ -31,11 +31,9 @@ public class ClothRenderPass extends RenderPass<RenderContext> {
 
     private ClothShaderProgram shaderProgram;
 
-    private DirectionalLight sun = new DirectionalLight(
-            new Vector3f(-0.2F, -1F, -0.3F), // direction
-            new Vector3f(0.5F),                      // ambient
-            new Vector3f(0.4F),    // diffuse
-            new Vector3f(0.5F));                       // specular
+    private final DirectionalLight sun = new DirectionalLight(new Vector3f(-0.2F, -1F, -0.3F), new Vector3f(0.4F), 1F);
+
+    private final Vector3f ambient = new Vector3f(0.5F);
 
 
     public ClothRenderPass(Supplier<Camera> camera, Scene scene) {
@@ -62,7 +60,7 @@ public class ClothRenderPass extends RenderPass<RenderContext> {
 
         for (IEntity entity : scene.getEs().getEntities(matcher)) {
             shaderProgram.setModelMatrix(entity.getComponent(Transformable.class));
-            shaderProgram.setLight(sun);
+            shaderProgram.setLight(sun, ambient);
             MeshRenderer.render(entity.getComponent(Mesh.class), entity.getComponent(Material.class));
         }
 

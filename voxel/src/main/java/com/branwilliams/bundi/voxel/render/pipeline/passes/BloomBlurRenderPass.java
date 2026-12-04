@@ -10,7 +10,7 @@ import com.branwilliams.bundi.engine.shader.ShaderUniformException;
 import com.branwilliams.bundi.voxel.render.pipeline.VoxelRenderContext;
 import com.branwilliams.bundi.voxel.render.pipeline.framebuffers.BloomPingPongFrameBuffer;
 import com.branwilliams.bundi.voxel.render.pipeline.shaders.BloomBlurShaderProgram;
-import com.branwilliams.bundi.voxel.scene.VoxelScene;
+import com.branwilliams.bundi.voxel.scene.VoxelPlayGameScene;
 
 import static org.lwjgl.opengl.GL11.*;
 import static org.lwjgl.opengl.GL13.GL_TEXTURE0;
@@ -25,7 +25,7 @@ public class BloomBlurRenderPass extends RenderPass<VoxelRenderContext> {
 
     private BloomBlurShaderProgram bloomBlurShaderProgram;
 
-    public BloomBlurRenderPass(VoxelScene scene) {}
+    public BloomBlurRenderPass(VoxelPlayGameScene scene) {}
 
     @Override
     public void init(VoxelRenderContext renderContext, Engine engine, Window window) throws InitializationException {

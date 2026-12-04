@@ -7,7 +7,7 @@ import com.branwilliams.bundi.engine.core.window.Window;
 import com.branwilliams.bundi.engine.shader.*;
 import com.branwilliams.bundi.engine.shader.dynamic.DynamicShaderProgram;
 import com.branwilliams.bundi.voxel.render.pipeline.VoxelRenderContext;
-import com.branwilliams.bundi.voxel.scene.VoxelScene;
+import com.branwilliams.bundi.voxel.scene.VoxelPlayGameScene;
 
 /**
  * @author Brandon
@@ -15,12 +15,12 @@ import com.branwilliams.bundi.voxel.scene.VoxelScene;
  */
 public class VoxelGuiScreenRenderPass extends RenderPass<VoxelRenderContext> {
 
-    private final VoxelScene scene;
+    private final VoxelPlayGameScene scene;
 
     private DynamicShaderProgram dynamicShaderProgram;
 
 
-    public VoxelGuiScreenRenderPass(VoxelScene scene) {
+    public VoxelGuiScreenRenderPass(VoxelPlayGameScene scene) {
         this.scene = scene;
     }
 

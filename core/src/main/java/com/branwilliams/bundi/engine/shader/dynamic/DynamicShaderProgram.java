@@ -70,6 +70,11 @@ public class DynamicShaderProgram extends ShaderProgram {
      * */
     public static final int SUN = 0x00000010;
 
+    /**
+     * Adds an opacity uniform which multiplies the alpha of every fragment. Defaults to 1.
+     * */
+    public static final int OPACITY = 0x00000020;
+
     private final Matrix4f modelMatrix = new Matrix4f();
 
     /** The {@link VertexFormat} this shader program accepts. */
@@ -153,10 +158,12 @@ public class DynamicShaderProgram extends ShaderProgram {
 
                 .append((hasUniformColor ? "uniform vec4 color;\n" : "\n"))
                 .append((hasTexture ? "uniform sampler2D textureSampler;\n" : "\n"))
+                .append((hasBit(mode, OPACITY) ? "uniform float opacity;\n" : "\n"))
                 .append(getFogFragUniforms())
                 .append(getFogFragFunctions())
                 .append("void main() {\n")
                 .append("    ").append(getFragmentShaderOutput(hasColor, hasTexture))
+                .append((hasBit(mode, OPACITY) ? "    fragColor.a *= opacity;\n" : "\n"))
                 .append("}");
 
         //System.out.println(fragmentShader.toString());
@@ -183,6 +190,13 @@ public class DynamicShaderProgram extends ShaderProgram {
         if (hasBit(mode, FOG)) {
             this.createUniform("fogDensity");
             this.createUniform("fogColor");
+        }
+
+        if (hasBit(mode, OPACITY)) {
+            this.createUniform("opacity");
+            this.bind();
+            this.setUniform("opacity", 1F);
+            ShaderProgram.unbind();
         }
 
         this.validate();
@@ -336,6 +350,13 @@ public class DynamicShaderProgram extends ShaderProgram {
      * */
     public void setColor(Vector4f color) {
         this.setUniform("color", color);
+    }
+
+    /**
+     * Multiplies the alpha of everything rendered. Requires {@link DynamicShaderProgram#OPACITY} within the mode mask.
+     * */
+    public void setOpacity(float opacity) {
+        this.setUniform("opacity", opacity);
     }
 
     public void setFog(Fog fog) {

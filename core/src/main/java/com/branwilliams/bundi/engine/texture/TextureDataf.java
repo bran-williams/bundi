@@ -62,6 +62,11 @@ public class TextureDataf extends AbstractTextureData<Float, FloatBuffer> {
     }
 
     @Override
+    protected Float zero() {
+        return 0F;
+    }
+
+    @Override
     public String toString() {
         return "TextureDataf{" +
                 "width=" + width +

@@ -1,23 +1,38 @@
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+
+plugins {
+    // Lets Gradle provision the Java 25 toolchain on machines that don't have it installed.
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+
+dependencyResolutionManagement {
+    // Repositories live here only, never in the individual builds.
+    repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS
+    repositories {
+        mavenCentral()
+    }
+}
+
 rootProject.name = 'bundi'
 
 include 'core'
-include 'terrain'
-include 'voxel'
 include 'gui'
-include 'pbr'
+include 'terrain'
 include 'water'
 include 'atmosphere'
 include 'cloth'
-include 'mcskin'
-include 'modelviewer'
-include 'marchingcubes'
-include 'imageviewer'
-include 'demo-template-3d'
-include 'mountain'
-include 'launcher'
-include 'voxel'
 include 'fog'
-include 'galleryviewer'
-include 'demo-template-2d'
 include 'frogger'
-
+include 'launcher'
+include 'marchingcubes'
+include 'mcskin'
+include 'mountain'
+include 'pbr'
+include 'voxel'
+include 'demo-template-2d'
+include 'demo-template-3d'

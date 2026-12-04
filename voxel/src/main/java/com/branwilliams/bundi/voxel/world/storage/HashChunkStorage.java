@@ -1,5 +1,6 @@
 package com.branwilliams.bundi.voxel.world.storage;
 
+import com.branwilliams.bundi.voxel.voxels.VoxelRegistry;
 import com.branwilliams.bundi.voxel.world.chunk.ChunkPos;
 import com.branwilliams.bundi.voxel.world.chunk.VoxelChunk;
 
@@ -12,9 +13,12 @@ import java.util.Map;
  */
 public class HashChunkStorage implements ChunkStorage {
 
+    private final VoxelRegistry voxelRegistry;
+
     private Map<ChunkPos, VoxelChunk> chunks;
 
-    public HashChunkStorage() {
+    public HashChunkStorage(VoxelRegistry voxelRegistry) {
+        this.voxelRegistry = voxelRegistry;
         this.chunks = new HashMap<>();
     }
 
@@ -44,5 +48,11 @@ public class HashChunkStorage implements ChunkStorage {
     public Iterable<VoxelChunk> getLoadedChunks() {
         return chunks.values();
     }
+
+    @Override
+    public VoxelRegistry getVoxelRegistry() {
+        return voxelRegistry;
+    }
+
 
 }

@@ -1,343 +1,205 @@
 package com.branwilliams.bundi.engine.shader.modular;
 
-
-import com.branwilliams.bundi.engine.material.Material;
-import com.branwilliams.bundi.engine.material.MaterialBinder;
-import com.branwilliams.bundi.engine.material.MaterialElement;
-import com.branwilliams.bundi.engine.material.MaterialFormat;
+import com.branwilliams.bundi.engine.material.*;
 import com.branwilliams.bundi.engine.shader.*;
 import com.branwilliams.bundi.engine.shader.dynamic.VertexElements;
 import com.branwilliams.bundi.engine.shader.dynamic.VertexFormat;
-import com.branwilliams.bundi.engine.shader.patching.CommentShaderPatch;
-import com.branwilliams.bundi.engine.shader.patching.LineShaderPatch;
-import com.branwilliams.bundi.engine.shader.patching.ShaderPatch;
-import com.branwilliams.bundi.engine.util.IOUtils;
-import com.branwilliams.bundi.engine.util.ShaderUtils;
-import org.joml.Matrix4f;
+import com.branwilliams.bundi.engine.texture.Texture;
+import org.joml.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
-import static com.branwilliams.bundi.engine.shader.modular.ModularShaderConstants.TRIPLANAR_FUNCTION_LOCATION;
-import static com.branwilliams.bundi.engine.shader.modular.ModularShaderConstants.TRIPLANAR_NORMAL_FUNCTION_LOCATION;
+import static org.lwjgl.opengl.GL13.GL_TEXTURE0;
+import static org.lwjgl.opengl.GL13.glActiveTexture;
 
+/**
+ * A shader program composed by {@link ShaderComposer} for one combination of vertex format, material format,
+ * shading model, features and output target. Prefer getting programs from a {@link ShaderVariantCache} rather than
+ * constructing them directly.
+ * <br/><br/>
+ * Binding happens at three frequencies: {@link #bindFrame(FrameContext)} once per frame,
+ * {@link #setMaterial(Material)} when the material changes and {@link #setModelMatrix(Transformable)} per object.
+ */
 public class ModularShaderProgram extends ShaderProgram {
 
-    private static final float DEFAULT_TRIPLANAR_TILE_VALUE = 0.5F;
-
-    private final Logger log = LoggerFactory.getLogger(getClass());
+    private static final Logger log = LoggerFactory.getLogger(ModularShaderProgram.class);
 
     private final Matrix4f modelMatrix = new Matrix4f();
+
+    private final Matrix3f normalMatrix = new Matrix3f();
 
     private final VertexFormat<?> vertexFormat;
 
     private final MaterialFormat materialFormat;
 
-    private final String materialName;
+    private final ShadingModel shadingModel;
 
-    private List<ShaderModule> shaderModules;
+    private final List<ShaderFeature> features;
+
+    private final OutputTarget outputTarget;
+
+    private final ComposedShader composedShader;
+
+    private final boolean hasNormals;
+
+    private final Set<SurfaceInput<?>> warnedMissingConstants = new HashSet<>();
 
     public ModularShaderProgram(VertexFormat<?> vertexFormat, MaterialFormat materialFormat,
-                                List<ShaderModule> shaderModules)
-            throws ShaderInitializationException, ShaderUniformException {
-        this(vertexFormat, materialFormat, ModularShaderConstants.DEFAULT_MATERIAL_NAME, shaderModules);
-    }
-
-    public ModularShaderProgram(VertexFormat<?> vertexFormat, MaterialFormat materialFormat, String materialName,
-                                List<ShaderModule> shaderModules)
-            throws ShaderInitializationException, ShaderUniformException {
+                                ShadingModel shadingModel, List<? extends ShaderFeature> features,
+                                OutputTarget outputTarget) throws ShaderInitializationException,
+            ShaderUniformException {
         super();
         this.vertexFormat = vertexFormat;
         this.materialFormat = materialFormat;
-        this.materialName = materialName;
-        this.shaderModules = shaderModules;
+        this.shadingModel = shadingModel;
+        this.features = Collections.unmodifiableList(List.copyOf(features));
+        this.outputTarget = outputTarget;
+        this.hasNormals = vertexFormat.hasElement(VertexElements.NORMAL);
 
-        if (!vertexFormat.hasPositionElement()) {
-            throw new IllegalArgumentException("VertexFormat must have a position element!");
+        this.composedShader = ShaderComposer.compose(vertexFormat, materialFormat, shadingModel, features,
+                outputTarget);
+        warnAboutShaderDecodedTextures();
+
+        try {
+            this.setVertexShader(composedShader.vertexSource());
+        } catch (ShaderInitializationException e) {
+            throw compileError(e, "vertex", composedShader.vertexSource());
         }
-
-        // no longer needed for triplanar mapping?
-//        if (!vertexFormat.hasElement(VertexElements.UV) && materialFormat.hasSampler()) {
-//            throw new IllegalArgumentException("VertexFormat must have a uv element for the Material samplers: "
-//                    + materialFormat);
-//        }
-
-        List<ShaderPatch> shaderPatches = createShaderPatches();
-
-        String vertexShader = IOUtils.readResource(ModularShaderConstants.VERTEX_SHADER_LOCATION, null);
-        log.info("vertexShader: \n" + ShaderUtils.patchCode(vertexShader, shaderPatches));
-        this.setVertexShader(ShaderUtils.patchCode(vertexShader, shaderPatches));
-
-        String fragmentShader = IOUtils.readResource(ModularShaderConstants.FRAGMENT_SHADER_LOCATION, null);
-        log.info("fragmentShader: \n" + ShaderUtils.patchCode(fragmentShader, shaderPatches));
-        this.setFragmentShader(ShaderUtils.patchCode(fragmentShader, shaderPatches));
-
+        if (composedShader.isTessellated()) {
+            try {
+                this.setTessellationControlShader(composedShader.tessControlSource());
+            } catch (ShaderInitializationException e) {
+                throw compileError(e, "tessellation control", composedShader.tessControlSource());
+            }
+            try {
+                this.setTessellationEvaluationShader(composedShader.tessEvaluationSource());
+            } catch (ShaderInitializationException e) {
+                throw compileError(e, "tessellation evaluation", composedShader.tessEvaluationSource());
+            }
+        }
+        try {
+            this.setFragmentShader(composedShader.fragmentSource());
+        } catch (ShaderInitializationException e) {
+            throw compileError(e, "fragment", composedShader.fragmentSource());
+        }
         this.link();
+
         this.bind();
-
-        this.createUniforms();
-        this.validate();
-
+        for (String uniform : composedShader.uniforms()) {
+            this.createUniform(uniform, false);
+        }
+        for (Map.Entry<String, Integer> sampler : composedShader.samplerUnits().entrySet()) {
+            this.setUniform(sampler.getKey(), sampler.getValue());
+        }
         ShaderProgram.unbind();
     }
 
-    private List<ShaderPatch> createShaderPatches() {
-        List<ShaderPatch> shaderPatches = new ArrayList<>();
-
-        shaderPatches.addAll(createVertexShaderInputPatches());
-        shaderPatches.addAll(createTriplanarPatches());
-        shaderPatches.addAll(createMaterialShaderPatches());
-
-
-        for (ShaderModule module : shaderModules) {
-            shaderPatches.addAll(module.getShaderPatches());
-        }
-
-        shaderPatches.add(createVertexPosPatch());
-
-        return shaderPatches;
-    }
-
-    protected ShaderPatch createVertexPosPatch() {
-        return new LineShaderPatch("vertexPos",
-                (s) -> vertexFormat.hasElement(VertexElements.POSITION_2D) ? "vec4(position, 0, 1.0)"
-                        : "vec4(position, 1.0)");
-    }
-
-
-    protected List<ShaderPatch> createTriplanarPatches() {
-        List<ShaderPatch> shaderPatches = new ArrayList<>();
-        if (shouldUseTriplanarMapping()) {
-            shaderPatches.add(new CommentShaderPatch(ModularShaderConstants.FRAG_UNIFORMS_COMMENT,
-                    (s) -> "uniform mat4 fragModelMatrix;\n",
-                    CommentShaderPatch.ModificationType.PREPEND));
-            shaderPatches.add(new CommentShaderPatch(ModularShaderConstants.FRAG_UNIFORMS_COMMENT,
-                    (s) -> "uniform float triplanarBlendOffset;\n",
-                    CommentShaderPatch.ModificationType.PREPEND));
-            shaderPatches.add(new CommentShaderPatch(ModularShaderConstants.FRAG_UNIFORMS_COMMENT,
-                    (s) -> "uniform float triplanarTile;\n",
-                    CommentShaderPatch.ModificationType.PREPEND));
-
-            shaderPatches.add(new CommentShaderPatch(ModularShaderConstants.FRAG_UNIFORMS_COMMENT,
-                    (s) -> IOUtils.readResource(TRIPLANAR_FUNCTION_LOCATION, null),
-                    CommentShaderPatch.ModificationType.PREPEND));
-
-            if (materialFormat.hasElementAsSampler(MaterialElement.NORMAL)) {
-                shaderPatches.add(new CommentShaderPatch(ModularShaderConstants.FRAG_UNIFORMS_COMMENT,
-                        (s) -> IOUtils.readResource(TRIPLANAR_NORMAL_FUNCTION_LOCATION, null),
-                        CommentShaderPatch.ModificationType.PREPEND));
-            }
-
-            // we need to pass the model matrix to the fragment shader to calculate the modelNormal
-//            ShaderUtils.createInputOutputShaderPatches(shaderPatches, "modelMatrix", "fragModelMatrix", "mat4",
-//                    (variableName) -> variableName, ModularShaderConstants.VERTEX_OUT_COMMENT,
-//                    ModularShaderConstants.VERTEX_MAIN_COMMENT, ModularShaderConstants.FRAG_IN_COMMENT);
-        }
-        return shaderPatches;
-    }
     /**
-     * Creates the shader patches for the vertex input in the vertex shader,
+     * Linear output targets expect color textures stored as sRGB (decoded by the sampler, in linear space before
+     * filtering). Plain textures still work, decoded in the shader after filtering.
      * */
-    protected List<ShaderPatch> createVertexShaderInputPatches() {
-        List<ShaderPatch> shaderPatches = new ArrayList<>();
-
-        shaderPatches.add(new CommentShaderPatch(ModularShaderConstants.VERTEX_LAYOUT_COMMENT,
-                (s) -> vertexFormat.toVertexShaderInputGLSL()));
-
-        if (vertexFormat.hasElement(VertexElements.UV)) {
-            ShaderUtils.createInputOutputShaderPatches(shaderPatches, VertexElements.UV,
-                    ModularShaderConstants.VERTEX_OUT_COMMENT, ModularShaderConstants.VERTEX_MAIN_COMMENT,
-                    ModularShaderConstants.FRAG_IN_COMMENT);
+    private void warnAboutShaderDecodedTextures() {
+        if (!outputTarget.isLinear()) {
+            return;
         }
-
-        if (vertexFormat.hasElement(VertexElements.NORMAL)) {
-            ShaderUtils.createInputOutputShaderPatches(shaderPatches, VertexElements.NORMAL,
-                    (variableName) -> "mat3(transpose(inverse(modelMatrix))) * " + variableName,
-                    ModularShaderConstants.VERTEX_OUT_COMMENT, ModularShaderConstants.VERTEX_MAIN_COMMENT,
-                    ModularShaderConstants.FRAG_IN_COMMENT);
-        }
-
-        if (vertexFormat.hasElement(VertexElements.TANGENT)) {
-            ShaderUtils.createInputOutputShaderPatches(shaderPatches, VertexElements.TANGENT,
-                    ModularShaderConstants.VERTEX_OUT_COMMENT, ModularShaderConstants.VERTEX_MAIN_COMMENT,
-                    ModularShaderConstants.FRAG_IN_COMMENT);
-        }
-
-        return shaderPatches;
-    }
-
-    protected List<ShaderPatch> createMaterialShaderPatches() {
-        List<ShaderPatch> shaderPatches = new ArrayList<>();
-        boolean hasNormals = vertexFormat.hasElement(VertexElements.NORMAL);
-
-        // define material struct
-        shaderPatches.add(new CommentShaderPatch(ModularShaderConstants.MATERIAL_STRUCT_COMMENT,
-                (s) -> materialFormat.toGLSLUniform(materialName)));
-
-        // create normal mapping if necessary
-        if (hasNormals) {
-            // create normal value for the fragment shader to use
-            shaderPatches.add(new CommentShaderPatch(ModularShaderConstants.FRAG_MAIN_COMMENT,
-                    (s) -> "vec3 normal = "+ VertexElements.NORMAL.getPassName() + ";\n",
-                    CommentShaderPatch.ModificationType.PREPEND));
-        }
-
-        // define materialDiffuse, materialSpecular, and materialNormal within the fragment shader's main function.
-        shaderPatches.add(new CommentShaderPatch(ModularShaderConstants.FRAG_MAIN_COMMENT,
-                (s) -> String.format("    vec4 %s = %s;\n", ModularShaderConstants.FRAG_MATERIAL_DIFFUSE,
-                        getMaterialDiffuseAsVec4()), CommentShaderPatch.ModificationType.PREPEND));
-
-        // ensure we set pixelColor if no modules are available to do so for us.
-        if (shaderModules.isEmpty()) {
-            shaderPatches.add(new CommentShaderPatch(ModularShaderConstants.FRAG_MAIN_COMMENT,
-                    (s) -> String.format("    pixelColor = %s;\n", ModularShaderConstants.FRAG_MATERIAL_DIFFUSE),
-                    CommentShaderPatch.ModificationType.PREPEND));
-        }
-
-        shaderPatches.add(new CommentShaderPatch(ModularShaderConstants.FRAG_MAIN_COMMENT,
-                (s) -> String.format("    vec4 %s = %s;\n", ModularShaderConstants.FRAG_MATERIAL_SPECULAR,
-                        getMaterialSpecularAsVec4()), CommentShaderPatch.ModificationType.PREPEND));
-
-//        shaderPatches.add(new CommentShaderPatch(ModularShaderConstants.FRAG_MAIN_COMMENT,
-//                (s) -> String.format("    vec4 %s = %s;\n", ModularShaderConstants.FRAG_MATERIAL_NORMAL,
-//                        getMaterialNormalAsVec4()), CommentShaderPatch.ModificationType.PREPEND));
-
-        // overwrite the normal used for lighting with the texture mapped one
-        if (hasNormals && materialFormat.hasElementAsSampler(MaterialElement.NORMAL)) {
-            String materialMappedNormal = getMaterialMappedNormal();
-
-            if (!shouldUseTriplanarMapping()) {
-                shaderPatches.add(new CommentShaderPatch(ModularShaderConstants.FRAG_MAIN_COMMENT,
-                        (s) -> String.format("    vec4 %s = %s;\n", ModularShaderConstants.FRAG_MATERIAL_NORMAL,
-                                getMaterialNormalAsVec4()), CommentShaderPatch.ModificationType.PREPEND));
-
-                shaderPatches.add(new CommentShaderPatch(ModularShaderConstants.FRAG_UNIFORMS_COMMENT,
-                        (s) -> IOUtils.readResource(ModularShaderConstants.NORMAL_FUNCTION_LOCATION, null),
-                        CommentShaderPatch.ModificationType.PREPEND));
+        for (Map.Entry<SurfaceInput<?>, InputSource> entry : materialFormat.getSources().entrySet()) {
+            if (entry.getKey().colorSpace() == ColorSpace.SRGB
+                    && entry.getValue() instanceof InputSource.TextureChannel channel
+                    && !materialFormat.getSlot(channel.slot()).srgb()) {
+                log.warn("Texture slot '{}' holds {} but is not stored as sRGB; it is decoded in the shader instead. "
+                        + "Create it with Texture.srgb(...) for correct filtering.", channel.slot(),
+                        entry.getKey().name());
             }
-
-            shaderPatches.add(new CommentShaderPatch(ModularShaderConstants.FRAG_MAIN_COMMENT,
-                    (s) -> "normal = " + materialMappedNormal + ";\n",
-                    CommentShaderPatch.ModificationType.PREPEND));
-        }
-
-        return shaderPatches;
-    }
-
-    private String getMaterialElementTriplanarVec4(String materialName, MaterialFormat materialFormat,
-                                                   MaterialElement materialElement) {
-        return String.format("sampleTriplanar(%s.%s, %s, %s, %s, %s)", materialName,
-                materialFormat.getElement(materialElement).variableName, "passFragPos", "normal",
-                "triplanarTile", "triplanarBlendOffset");
-    }
-
-    private String getMaterialNormalTriplanarVec4(String materialName, MaterialFormat materialFormat) {
-        return String.format("sampleTriplanarNormal(%s.%s, %s, %s, %s, %s)", materialName,
-                materialFormat.getElement(MaterialElement.NORMAL).variableName, "passFragPos", "normal",
-                "triplanarTile", "triplanarBlendOffset");
-    }
-
-    private String getMaterialNormalTriplanarVec3(String materialName, MaterialFormat materialFormat) {
-        return getMaterialNormalTriplanarVec4(materialName, materialFormat) + ".rgb";
-    }
-
-    private String getMaterialDiffuseAsVec4() {
-        if (shouldUseTriplanarMapping() && materialFormat.hasElementAsSampler(MaterialElement.DIFFUSE)) {
-            return getMaterialElementTriplanarVec4(materialName, materialFormat, MaterialElement.DIFFUSE);
-        }
-        return ShaderUtils.getMaterialDiffuseAsVec4(materialFormat, materialName);
-    }
-
-    private String getMaterialSpecularAsVec4() {
-        if (shouldUseTriplanarMapping() && materialFormat.hasElementAsSampler(MaterialElement.SPECULAR)) {
-            return getMaterialElementTriplanarVec4(materialName, materialFormat, MaterialElement.SPECULAR);
-        }
-        return ShaderUtils.getMaterialSpecularAsVec4(materialFormat, materialName);
-    }
-
-    private String getMaterialNormalAsVec4() {
-        if (shouldUseTriplanarMapping() && materialFormat.hasElement(MaterialElement.NORMAL)) {
-            return getMaterialNormalTriplanarVec4(materialName, materialFormat);
-        }
-        return ShaderUtils.getMaterialNormalAsVec4(materialFormat, materialName);
-    }
-
-
-    private String getMaterialMappedNormal() {
-        if (shouldUseTriplanarMapping()) {
-            return getMaterialNormalTriplanarVec3(materialName, materialFormat);
-        } else {
-            return createNormalMappedNormal();
         }
     }
 
-    private String createNormalMappedNormal() {
-        return String.format("calculateMappedNormal(normalize(%s), normalize(%s), %s.xyz)",
-                VertexElements.NORMAL.getPassName(), VertexElements.TANGENT.getPassName(),
-                ModularShaderConstants.FRAG_MATERIAL_NORMAL);
+    private ShaderInitializationException compileError(ShaderInitializationException cause, String stage,
+                                                       String source) {
+        String message = String.format("Unable to compile the %s shader for %s, %s, shading model %s, features %s, "
+                        + "output %s:%n%s%n%s", stage, vertexFormat, materialFormat, shadingModel.id(),
+                features.stream().map(ShaderFeature::key).toList(), outputTarget, cause.getMessage(),
+                ComposedShader.withLineNumbers(source));
+        log.error(message);
+        return new ShaderInitializationException(message);
     }
 
-
-    private void createUniforms() throws ShaderUniformException {
-        this.createUniform("projectionMatrix");
-        this.createUniform("modelMatrix");
-        this.createUniform("viewMatrix");
-
-        if (shouldUseTriplanarMapping()) {
-            this.createUniform("triplanarBlendOffset");
-            this.createUniform("triplanarTile");
-            this.createUniform("fragModelMatrix");
+    /**
+     * Binds per-frame values. The program must be bound.
+     * */
+    public void bindFrame(FrameContext frame) {
+        setProjectionMatrix(frame.projection());
+        setViewMatrix(frame.camera());
+        if (outputTarget == OutputTarget.LDR_TONEMAPPED) {
+            setUniform("exposure", frame.exposure());
         }
-        // Create the materials diffuse uniform since it is necessary.
-        MaterialBinder.createMaterialUniform(this, materialName, materialFormat, MaterialElement.DIFFUSE);
-
-        for (MaterialElement element : materialFormat.getElements().keySet()) {
-            if (element == MaterialElement.DIFFUSE)
-                continue;
-            MaterialBinder.createMaterialUniform(this, materialName, materialFormat, element);
-        }
-
-        for (ShaderModule module : shaderModules) {
-            module.createUniforms(this, vertexFormat, materialFormat, materialName);
+        for (ShaderFeature feature : features) {
+            feature.bindPerFrame(this, frame);
         }
     }
 
-    private boolean shouldUseTriplanarMapping() {
-        return !vertexFormat.hasElement(VertexElements.UV) && vertexFormat.hasElement(VertexElements.NORMAL)
-                && materialFormat.hasSampler();
-    }
-
-    public void update(Projection projection, Camera camera) {
-        this.setProjectionMatrix(projection);
-        this.setViewMatrix(camera);
-        this.setModelMatrix(Transformable.empty());
-
-        for (ShaderModule module : shaderModules) {
-            module.update(this, projection, camera);
-        }
-    }
-
+    /**
+     * Binds a material's textures and values. The material's format must match this program's.
+     * */
     public void setMaterial(Material material) {
-        MaterialBinder.bindMaterialTextures(material);
-
-        MaterialBinder.setMaterialUniform(this, materialName,
-                materialFormat.getElement(MaterialElement.DIFFUSE), material);
-
-        for (MaterialElement element : materialFormat.getElements().keySet()) {
-            if (element == MaterialElement.DIFFUSE)
-                continue;
-
-            MaterialFormat.MaterialEntry materialEntry = materialFormat.getElement(element);
-            MaterialBinder.setMaterialUniform(this, materialName, materialEntry, material);
+        for (TextureSlot slot : materialFormat.getSlots()) {
+            Texture texture = material.getTexture(slot.unit());
+            if (texture != null) {
+                glActiveTexture(GL_TEXTURE0 + slot.unit());
+                texture.bind();
+            }
         }
 
-        if (shouldUseTriplanarMapping()) {
-            this.setUniform("triplanarBlendOffset",
-                    material.getPropertyOrDefault("triplanarBlendOffset", 0F));
-            this.setUniform("triplanarTile",
-                    material.getPropertyOrDefault("triplanarTile", DEFAULT_TRIPLANAR_TILE_VALUE));
+        for (Map.Entry<SurfaceInput<?>, InputSource> entry : materialFormat.getSources().entrySet()) {
+            if (entry.getValue() instanceof InputSource.Constant) {
+                setConstant(entry.getKey(), material);
+            }
+        }
+
+        if (materialFormat.getMapping() == TextureMapping.TRIPLANAR) {
+            setUniform("material_triplanarTile", material.getTriplanarTile());
+            setUniform("material_triplanarSharpness", material.getTriplanarSharpness());
+        }
+
+        shadingModel.bindPerMaterial(this, material);
+        for (ShaderFeature feature : features) {
+            feature.bindPerMaterial(this, material);
+        }
+    }
+
+    private void setConstant(SurfaceInput<?> input, Material material) {
+        Object value = material.getConstant(input);
+        String uniform = input.uniformName();
+        if (value instanceof Float f) {
+            setUniform(uniform, f);
+        } else if (value instanceof Vector2f v) {
+            setUniform(uniform, v);
+        } else if (value instanceof Vector3f v) {
+            setUniform(uniform, v);
+        } else if (value instanceof Vector4f v) {
+            setUniform(uniform, v);
+        } else if (value == null && warnedMissingConstants.add(input)) {
+            log.warn("Material has no constant value for {}; the uniform keeps its previous value. {}",
+                    input.name(), material);
+        }
+    }
+
+    /**
+     * Binds an object's transform. Also computes the normal matrix on the CPU.
+     * */
+    public void setModelMatrix(Transformable transformable) {
+        Matrix4f matrix = transformable.toMatrix(modelMatrix);
+        this.setUniform("modelMatrix", matrix);
+        if (hasNormals) {
+            this.setUniform("normalMatrix", matrix.normal(normalMatrix));
+        }
+        for (ShaderFeature feature : features) {
+            feature.bindPerObject(this, transformable);
         }
     }
 
@@ -345,17 +207,42 @@ public class ModularShaderProgram extends ShaderProgram {
         this.setUniform("projectionMatrix", projection.toProjectionMatrix());
     }
 
-    public void setModelMatrix(Transformable transformable) {
-        Matrix4f matrix = transformable.toMatrix(modelMatrix);
-        this.setUniform("modelMatrix", matrix);
-
-        if (shouldUseTriplanarMapping()) {
-            this.setUniform("fragModelMatrix", matrix);
-        }
-    }
-
     public void setViewMatrix(Camera camera) {
         this.setUniform("viewMatrix", camera.toViewMatrix());
+        this.setUniform("viewPosition", camera.getPosition());
     }
 
+    public VertexFormat<?> getVertexFormat() {
+        return vertexFormat;
+    }
+
+    public MaterialFormat getMaterialFormat() {
+        return materialFormat;
+    }
+
+    public ShadingModel getShadingModel() {
+        return shadingModel;
+    }
+
+    public List<ShaderFeature> getFeatures() {
+        return features;
+    }
+
+    public OutputTarget getOutputTarget() {
+        return outputTarget;
+    }
+
+    /**
+     * @return True if the program has tessellation stages, so meshes must be drawn as patches of 3 vertices.
+     * */
+    public boolean isTessellated() {
+        return composedShader.isTessellated();
+    }
+
+    /**
+     * @return The generated GLSL, for debugging.
+     * */
+    public ComposedShader getComposedShader() {
+        return composedShader;
+    }
 }

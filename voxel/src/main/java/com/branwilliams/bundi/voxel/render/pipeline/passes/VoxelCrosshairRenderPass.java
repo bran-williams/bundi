@@ -10,7 +10,7 @@ import com.branwilliams.bundi.engine.shader.dynamic.DynamicShaderProgram;
 import com.branwilliams.bundi.engine.shader.dynamic.DynamicVAO;
 import com.branwilliams.bundi.engine.shader.dynamic.VertexFormat;
 import com.branwilliams.bundi.voxel.render.pipeline.VoxelRenderContext;
-import com.branwilliams.bundi.voxel.scene.VoxelScene;
+import com.branwilliams.bundi.voxel.scene.VoxelPlayGameScene;
 import org.joml.Vector4f;
 
 import static org.lwjgl.opengl.GL11.*;
@@ -23,13 +23,13 @@ public class VoxelCrosshairRenderPass extends RenderPass<VoxelRenderContext> imp
 
     private final Vector4f crosshairColor = new Vector4f(1F);
 
-    private final VoxelScene scene;
+    private final VoxelPlayGameScene scene;
 
     private DynamicShaderProgram shapeShaderProgram;
 
     private DynamicVAO crosshair;
 
-    public VoxelCrosshairRenderPass(VoxelScene scene) {
+    public VoxelCrosshairRenderPass(VoxelPlayGameScene scene) {
         scene.addWindowListener(this);
         this.scene = scene;
     }

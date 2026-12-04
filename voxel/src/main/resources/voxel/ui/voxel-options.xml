@@ -12,7 +12,7 @@
 <!--            <ListLayout horizontalpadding="4%" verticalpadding="4%" componentpadding="4%"/>-->
             <GridLayout rows="7" columns="1" horizontalpadding="4" verticalpadding="4" componentpadding="4"/>
 
-            <Container tag="sound_body" x="0" y="0" width="50%" height="50%" opacity="0.2">
+            <Container tag="sound_body" x="0" y="0" width="50%" height="50%" opacity="0">
                 <ListLayout padding="4" componentpadding="4"/>
                 <Label tag="sound_title" text="Sound" color="#ffffff" height="40" alignment="left">
                     <FontData font="Roboto" size="36" style="bold"/>
@@ -27,7 +27,7 @@
                         value_text="100%" slider="music_volume_slider"/>
             </Container>
 
-            <Container tag="visual_body" x="0" y="50%" width="50%" height="50%" opacity="0.2">
+            <Container tag="visual_body" x="0" y="50%" width="50%" height="50%" opacity="0">
                 <ListLayout padding="4%" componentpadding="4%"/>
 
                 <Label tag="visual_title" text="Visual" color="#ffffff" height="40" alignment="left">

@@ -1,0 +1,16 @@
+<UI>
+    <Import res="cubes/ui/backdrop.xml" backdropOpacity="85%"/>
+
+    <Container tag="loading_panel" x="30%" y="40%" width="40%" height="20%" opacity="0%" autolayout="true"
+               uselayoutsize="false">
+        <FlexLayout vertical="true" padding="8" componentpadding="8"/>
+
+        <Label text="{{ title }}" height="52" color="#ffffff" alignment="center" valign="center" style="shadow">
+            <FontData font="Arial" size="40" style="bold"/>
+        </Label>
+        <Label tag="progress_label" text="Generating terrain" height="30" color="#9fb3c8" alignment="center"
+               valign="center">
+            <FontData font="Arial" size="22" style="plain"/>
+        </Label>
+    </Container>
+</UI>

@@ -61,7 +61,7 @@ public abstract class FontData implements Destructible {
      * @return The total width of each character within the string.
      * */
     public int getStringWidth(String text) {
-        if (!hasFont())
+        if (!hasFont() || text == null)
             return 0;
         int width = 0;
         for (char c : text.toCharArray()) {
@@ -75,11 +75,11 @@ public abstract class FontData implements Destructible {
      * @return The total width of each character within the string.
      * */
     public int getStringHeight(String text) {
-        if (!hasFont())
+        if (!hasFont() || text == null)
             return 0;
         int height = 0;
         for (char c : text.toCharArray()) {
-            if (getCharacterBounds()[c] != null && getCharacterBounds()[c].height > height)
+            if (hasBounds(c) && getCharacterBounds()[c] != null && getCharacterBounds()[c].height > height)
                 height = getCharacterBounds()[c].height;
         }
         return height;

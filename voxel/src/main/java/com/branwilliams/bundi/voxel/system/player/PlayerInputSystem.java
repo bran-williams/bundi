@@ -12,7 +12,7 @@ import com.branwilliams.bundi.engine.shader.Camera;
 import com.branwilliams.bundi.engine.shader.Transformable;
 import com.branwilliams.bundi.engine.util.Mathf;
 import com.branwilliams.bundi.voxel.components.*;
-import com.branwilliams.bundi.voxel.scene.VoxelScene;
+import com.branwilliams.bundi.voxel.scene.VoxelPlayGameScene;
 import org.joml.Vector3f;
 
 /**
@@ -25,12 +25,12 @@ public class PlayerInputSystem extends AbstractSystem implements MouseListener, 
     private static final double DURATION_OF_JUMP = 0.2F;
     private static final float PLAYER_JUMP_HEIGHT = 1.2F;
 
-    private final VoxelScene scene;
+    private final VoxelPlayGameScene scene;
 
     private double jumpTime;
 
 
-    public PlayerInputSystem(VoxelScene scene) {
+    public PlayerInputSystem(VoxelPlayGameScene scene) {
         super(new ClassComponentMatcher(Transformable.class, CameraComponent.class, MovementComponent.class,
                 WalkComponent.class, PlayerState.class, PlayerControls.class));
         this.scene = scene;

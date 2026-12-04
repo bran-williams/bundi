@@ -102,16 +102,18 @@ public abstract class AbstractTextureData <PixelType extends Number, BufferType 
 
     protected abstract void putAlpha(int index, PixelType alpha);
 
+    protected abstract PixelType zero();
+
     /**
      * Gets the pixel information at the x,y value within this image.
      * This is formatted as a hexadecimal color, e.g. 0xAARRGGBB.
      * @return The color of the pixel at the given x, y value.
      * */
     public void getPixel(int x, int y, PixelConsumer<PixelType, BufferType> consumer) {
-        PixelType r = null;
-        PixelType g = null;
-        PixelType b = null;
-        PixelType a = null;
+        PixelType r = zero();
+        PixelType g = zero();
+        PixelType b = zero();
+        PixelType a = zero();
         int index = getIndex(x, y);
         switch (channels) {
             case 1:
@@ -142,10 +144,10 @@ public abstract class AbstractTextureData <PixelType extends Number, BufferType 
      * @return The color of the pixel at the given x, y value.
      * */
     public <T> T getPixel(int x, int y, PixelTransformer<T, PixelType> transformer) {
-        PixelType r = null;
-        PixelType g = null;
-        PixelType b = null;
-        PixelType a = null;
+        PixelType r = zero();
+        PixelType g = zero();
+        PixelType b = zero();
+        PixelType a = zero();
         int index = getIndex(x, y);
         switch (channels) {
             case 1:

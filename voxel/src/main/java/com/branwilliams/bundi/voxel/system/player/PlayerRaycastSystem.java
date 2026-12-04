@@ -8,7 +8,7 @@ import com.branwilliams.bundi.engine.ecs.IEntity;
 import com.branwilliams.bundi.engine.ecs.matchers.ClassComponentMatcher;
 import com.branwilliams.bundi.voxel.math.RaycastResult;
 import com.branwilliams.bundi.voxel.components.PlayerState;
-import com.branwilliams.bundi.voxel.scene.VoxelScene;
+import com.branwilliams.bundi.voxel.scene.VoxelPlayGameScene;
 import org.joml.Vector3f;
 
 /**
@@ -17,9 +17,9 @@ import org.joml.Vector3f;
  */
 public class PlayerRaycastSystem extends AbstractSystem {
 
-    private VoxelScene scene;
+    private VoxelPlayGameScene scene;
 
-    public PlayerRaycastSystem(VoxelScene scene) {
+    public PlayerRaycastSystem(VoxelPlayGameScene scene) {
         super(new ClassComponentMatcher(PlayerState.class));
         this.scene = scene;
     }

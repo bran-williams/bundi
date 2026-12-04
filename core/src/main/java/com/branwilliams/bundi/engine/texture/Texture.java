@@ -53,6 +53,12 @@ public class Texture implements Destructible {
          * */
         COLOR(GL_RGBA, GL_RGBA, GL_UNSIGNED_BYTE),
         /**
+         * 8-bit sRGB color with a linear alpha channel. OpenGL converts the color channels to linear values when the
+         * texture is sampled, and filtering and mipmapping happen in linear space. Use it for color data (albedo,
+         * emissive) read by shaders that light in linear space.
+         * */
+        SRGB_ALPHA(GL_SRGB8_ALPHA8, GL_RGBA, GL_UNSIGNED_BYTE),
+        /**
          * This is for depth textures.
          * */
         DEPTH24(GL_DEPTH_COMPONENT24, GL_DEPTH_COMPONENT, GL_FLOAT),
@@ -161,6 +167,9 @@ public class Texture implements Destructible {
     private final int id, target;
 
     private int width, height;
+
+    /** The internal format the texture's storage was created with, or 0 if unknown. */
+    private int internalFormat;
 
     /**
      * Creates a texture with the provided target.
@@ -327,6 +336,7 @@ public class Texture implements Destructible {
 
     protected void initializeTexture(Buffer buffer, int width, int height, int glInternalFormat, int dataFormat,
                                      int dataType) {
+        this.internalFormat = glInternalFormat;
         if (buffer instanceof ByteBuffer) {
             ByteBuffer byteBuffer = (ByteBuffer) buffer;
             glTexImage2D(target, 0, glInternalFormat, width, height, 0, dataFormat, dataType, byteBuffer);
@@ -340,6 +350,27 @@ public class Texture implements Destructible {
             destroy();
             throw new IllegalArgumentException("Unable to initialize texture with buffer type: " + buffer);
         }
+    }
+
+    /**
+     * Creates a texture stored as sRGB, so sampling it returns linear color. See {@link TextureType#SRGB_ALPHA}.
+     * */
+    public static Texture srgb(AbstractTextureData<?,?> textureData, boolean mipmaps) {
+        return new Texture(textureData, TextureType.SRGB_ALPHA, mipmaps);
+    }
+
+    /**
+     * @return True if the texture is stored as sRGB, so sampling it decodes the color channels to linear values.
+     * */
+    public boolean isSrgb() {
+        return internalFormat == GL_SRGB8_ALPHA8 || internalFormat == GL_SRGB8;
+    }
+
+    /**
+     * Records the internal format of storage created outside {@link #initializeTexture}.
+     * */
+    protected void setInternalFormat(int internalFormat) {
+        this.internalFormat = internalFormat;
     }
 
     /**
@@ -414,6 +445,22 @@ public class Texture implements Destructible {
 
     public void setMaxMipMapLevel(int level) {
         glTexParameteri(this.target, GL_TEXTURE_MAX_LEVEL, level);
+    }
+
+    /**
+     * Re-uploads pixel data into this texture without recreating the texture object.
+     * The dimensions and format must match those used when the texture was created.
+     */
+    public void upload(AbstractTextureData<?, ?> textureData) {
+        bind();
+        if (textureData.getData() instanceof ByteBuffer) {
+            glTexSubImage2D(target, 0, 0, 0, textureData.getWidth(), textureData.getHeight(),
+                    textureData.getFormat(), GL_UNSIGNED_BYTE, (ByteBuffer) textureData.getData());
+        } else if (textureData.getData() instanceof FloatBuffer) {
+            glTexSubImage2D(target, 0, 0, 0, textureData.getWidth(), textureData.getHeight(),
+                    textureData.getFormat(), GL_FLOAT, (FloatBuffer) textureData.getData());
+        }
+        unbind(this);
     }
 
     public void uploadMipMap(int level, TextureData textureData) {

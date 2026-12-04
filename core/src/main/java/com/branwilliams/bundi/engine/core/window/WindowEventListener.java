@@ -57,6 +57,13 @@ public interface WindowEventListener extends WindowListener, MouseListener, KeyL
     }
 
     @Override
+    default void keyHeld(Window window, int key, int scancode, int mods) {
+        for (KeyListener keyListener : getKeyListeners()) {
+            keyListener.keyHeld(window, key, scancode, mods);
+        }
+    }
+
+    @Override
     default void charTyped(Window window, String characters) {
         for (CharacterListener characterListener : getCharacterListeners()) {
             characterListener.charTyped(window, characters);

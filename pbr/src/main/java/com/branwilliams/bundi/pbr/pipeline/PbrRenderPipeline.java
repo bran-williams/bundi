@@ -6,7 +6,7 @@ import com.branwilliams.bundi.engine.shader.Camera;
 import com.branwilliams.bundi.engine.shader.Projection;
 import com.branwilliams.bundi.pbr.pipeline.passes.PbrGeometryRenderPass;
 import com.branwilliams.bundi.pbr.pipeline.passes.PbrLightRenderPass;
-import com.branwilliams.bundi.pbr.pipeline.passes.PbrPostProcessingRenderPass;
+import com.branwilliams.bundi.engine.core.pipeline.passes.ToneMappingRenderPass;
 
 import java.util.function.Supplier;
 
@@ -16,6 +16,6 @@ public class PbrRenderPipeline extends RenderPipeline<PbrRenderContext> {
         super(new PbrRenderContext(projection));
         this.addLast(new PbrGeometryRenderPass(scene, camera));
         this.addLast(new PbrLightRenderPass(scene, camera));
-        this.addLast(new PbrPostProcessingRenderPass(exposure));
+        this.addLast(new ToneMappingRenderPass<PbrRenderContext>(context -> context.getSceneBuffer().getColor(), exposure));
     }
 }

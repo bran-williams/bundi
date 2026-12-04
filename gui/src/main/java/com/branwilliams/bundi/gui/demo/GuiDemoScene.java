@@ -7,9 +7,13 @@ import com.branwilliams.bundi.engine.core.window.Window;
 import com.branwilliams.bundi.engine.core.pipeline.RenderContext;
 import com.branwilliams.bundi.engine.core.pipeline.RenderPipeline;
 import com.branwilliams.bundi.engine.shader.Projection;
+import com.branwilliams.bundi.gui.api.ContainerManager;
+import com.branwilliams.bundi.gui.api.components.Checkbox;
 import com.branwilliams.bundi.gui.pipeline.GuiRenderPass;
 import com.branwilliams.bundi.gui.screen.GuiScreenManager;
 import com.google.common.collect.Lists;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.HashMap;
 import java.util.List;
@@ -23,35 +27,41 @@ import static org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE;
  */
 public class GuiDemoScene extends AbstractScene {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(GuiDemoScene.class);
+
     private static final String UI_FILE = "ui/demo-menu.xml";
 
-    private static final Map<String, Object> UI_ENVIRONMENT = createUIEnvironment();
+    private static final List<String> myList = Lists.asList("one", "two", new String[] { "three" });
 
-    private static Map<String, Object> createUIEnvironment() {
-        Map<String, Object> env = new HashMap<>();
-        env.put("taco", true);
-        env.put("frito", false);
-        env.put("taco_text", "this is a label for tacos");
-        env.put("taco_color", "#449900");
-        env.put("taco_checkbox", "Yuh");
+    private static final Map<String, Object> UI_ENVIRONMENT = new HashMap<>();
 
-        List<String> myList = Lists.asList("one", "two", new String[] { "three" });
-        env.put("myList", myList);
-        return env;
+    {
+        UI_ENVIRONMENT.put("taco", true);
+        UI_ENVIRONMENT.put("frito", false);
+        UI_ENVIRONMENT.put("taco_text", "this is a label for tacos");
+        UI_ENVIRONMENT.put("taco_color", "#449900");
+        UI_ENVIRONMENT.put("taco_checkbox", "Yuh");
+        UI_ENVIRONMENT.put("monkey", "oo oo aah aah");
+        UI_ENVIRONMENT.put("monkey_color", "#FFFFFF");
+        UI_ENVIRONMENT.put("dog", "roof ruff");
+        UI_ENVIRONMENT.put("dog_color", "#AAAAAA");
+        UI_ENVIRONMENT.put("cat", "MEEEEEOOOWWWW");
+        UI_ENVIRONMENT.put("cat_color", "#777777");
+
+        UI_ENVIRONMENT.put("myList", myList);
     }
 
     private final GuiScreenManager<?> guiScreenManager;
 
     public GuiDemoScene() {
         super("gui_demo");
-        this.addKeyListener(this);
         this.guiScreenManager = new GuiScreenManager<>(this);
     }
 
     @Override
     public void init(Engine engine, Window window) throws Exception {
         this.guiScreenManager.init(engine, window);
-        this.guiScreenManager.loadAsGuiScreen(guiScreenManager.loadFromAssetDirectory(UI_FILE, UI_ENVIRONMENT));
+        loadGuiScreen();
 
         Projection orthoProjection = new Projection(window);
         RenderContext renderContext = new RenderContext(orthoProjection);
@@ -65,7 +75,6 @@ public class GuiDemoScene extends AbstractScene {
 
     @Override
     public void play(Engine engine) {
-
     }
 
     @Override
@@ -84,8 +93,20 @@ public class GuiDemoScene extends AbstractScene {
         super.keyPress(window, key, scancode, mods);
         if (key == GLFW_KEY_ESCAPE) {
             this.guiScreenManager.setGuiScreen(null);
-            this.guiScreenManager.loadAsGuiScreen(guiScreenManager.loadFromAssetDirectory(UI_FILE, UI_ENVIRONMENT));
+            loadGuiScreen();
         }
+    }
+
+    private void loadGuiScreen() {
+        ContainerManager containerManager = guiScreenManager.loadFromAssetDirectory(UI_FILE, UI_ENVIRONMENT);
+        for (int i = 0; i < myList.size(); i++) {
+            Checkbox testCheckbox = containerManager.getByTag("checkboxtest" + i);
+            testCheckbox.onPressed((checkbox, event) -> {
+                checkbox.setEnabled(!checkbox.isEnabled());
+                return true;
+            });
+        }
+        this.guiScreenManager.loadAsGuiScreen(containerManager);
     }
 
     public GuiScreenManager getGuiScreenManager() {

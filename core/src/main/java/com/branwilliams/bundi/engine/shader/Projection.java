@@ -53,6 +53,13 @@ public class Projection {
         return fov;
     }
 
+    /**
+     * @return The window whose size gives the aspect ratio (and, for orthographic projections, the extent).
+     * */
+    public Window getWindow() {
+        return window;
+    }
+
     public void setFov(int fov) {
         this.fov = fov;
         this.dirty = true;

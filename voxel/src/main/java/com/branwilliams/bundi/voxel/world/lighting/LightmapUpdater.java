@@ -12,12 +12,8 @@ import org.slf4j.LoggerFactory;
 import java.util.LinkedList;
 import java.util.Queue;
 
-public class LightmapUpdater {
 
-    @FunctionalInterface
-    interface LightFastFloodFillConsumer {
-        void consume(VoxelWorld world, float x, float y, float z, int light);
-    }
+public class LightmapUpdater {
 
     private static final int MAX_ITERATIONS = 1_000_000;
 
@@ -36,6 +32,9 @@ public class LightmapUpdater {
 
     public void propagateLightRemovals(VoxelWorld world) {
         this.iterations = 0;
+        if (!lightRemovalQueue.isEmpty()) {
+            log.info("Light update has {} removals to compute!", lightRemovalQueue.size());
+        }
         while (!lightRemovalQueue.isEmpty()) {
             LightRemoval lightRemoval = lightRemovalQueue.poll();
             VoxelChunk chunk = lightRemoval.getChunk();
@@ -45,11 +44,24 @@ public class LightmapUpdater {
             float realX = chunk.chunkPos.getWorldX() + pos.x;
             float realZ = chunk.chunkPos.getWorldZ() + pos.z;
             propagateLightFastFloodFill(this::propagateLightRemoval, world, realX, pos.y, realZ, light);
+            iterations++;
+            if (iterations > MAX_ITERATIONS) {
+                log.info("Light removal update had over {} iterations. Too many updates! Pausing for now...",
+                        MAX_ITERATIONS);
+                break;
+            }
+        }
+
+        if (iterations > 1) {
+            log.info("Light removal update ended with {} iterations.", iterations);
         }
     }
 
     public void propagateLightAdditions(VoxelWorld world) {
         this.iterations = 0;
+        if (!lightAdditionQueue.isEmpty()) {
+            log.info("Light update has {} additions to compute!", lightAdditionQueue.size());
+        }
         while (!lightAdditionQueue.isEmpty()) {
             LightAddition lightAddition = lightAdditionQueue.poll();
             VoxelChunk chunk = lightAddition.getChunk();
@@ -58,6 +70,16 @@ public class LightmapUpdater {
             float realX = chunk.chunkPos.getWorldX() + pos.x;
             float realZ = chunk.chunkPos.getWorldZ() + pos.z;
             propagateLightFastFloodFill(this::propagateLightAddition, world, realX, pos.y, realZ, light);
+            iterations++;
+            if (iterations > MAX_ITERATIONS) {
+                log.info("Light addition update had over {} iterations. Too many updates! Pausing for now...",
+                        MAX_ITERATIONS);
+                break;
+            }
+        }
+
+        if (iterations > 1) {
+            log.info("Light addition update ended with {} iterations.", iterations);
         }
     }
 
@@ -75,7 +97,8 @@ public class LightmapUpdater {
 
             Voxel voxel = world.getChunks().getVoxelAtPosition(x, y, z);
             if (voxel.emitsLight()) {
-                world.getChunks().setLightAtPosition(voxel.getLight(), x, y, z);
+                int neighborSun = LightUtils.unpackSun(neighborLight);
+                world.getChunks().setLightAtPosition(LightUtils.packSun(neighborSun, voxel.getLight()), x, y, z);
             }
 
             if (voxel.emitsLight() || (LightUtils.hasLight(neighborLight)
@@ -85,7 +108,7 @@ public class LightmapUpdater {
             }
         }
 
-        checkIterations();
+//        checkIterations();
     }
 
     protected void propagateLightAddition(VoxelWorld world, float x, float y, float z, int light) {
@@ -99,7 +122,7 @@ public class LightmapUpdater {
             addLightAdditionUpdate(new LightAddition(world.getChunks().getChunkAtPosition(x, z), toKernelPos(x, y, z)));
         }
 
-        checkIterations();
+//        checkIterations();
     }
 
     /**

@@ -26,7 +26,7 @@ public class IfNodeEvaluator implements NodeEvaluator {
     public Node applyTemplateToDocument(Node parent, Node original, Map<String, Object> env,
                                         TemplateEvaluator templateEvaluator) {
         Node variable = original.getAttributes().getNamedItem(IF_VAR_ATTR);
-        Object val = env.getOrDefault(variable.getTextContent(), null);
+        Object val = TemplateEvaluator.resolve(variable.getTextContent(), env);
 
         if (!(val instanceof Boolean)) {
             log.error(variable.getTextContent() + " is not a boolean!");

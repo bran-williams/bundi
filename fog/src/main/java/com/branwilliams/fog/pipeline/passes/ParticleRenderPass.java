@@ -9,17 +9,14 @@ import com.branwilliams.bundi.engine.core.window.Window;
 import com.branwilliams.bundi.engine.ecs.IComponentMatcher;
 import com.branwilliams.bundi.engine.ecs.IEntity;
 import com.branwilliams.bundi.engine.material.MaterialFormat;
+import com.branwilliams.bundi.engine.material.SurfaceInputs;
 import com.branwilliams.bundi.engine.mesh.Mesh;
 import com.branwilliams.bundi.engine.mesh.MeshRenderer;
 import com.branwilliams.bundi.engine.shader.*;
 import com.branwilliams.bundi.engine.shader.dynamic.VertexElements;
 import com.branwilliams.bundi.engine.shader.dynamic.VertexFormat;
-import com.branwilliams.bundi.engine.shader.modular.AbstractShaderModule;
-import com.branwilliams.bundi.engine.shader.modular.ModularShaderConstants;
-import com.branwilliams.bundi.engine.shader.modular.ModularShaderProgram;
-import com.branwilliams.bundi.engine.shader.modular.module.BillboardShaderModule;
-import com.branwilliams.bundi.engine.shader.modular.patches.FragUniformPatch;
-import com.branwilliams.bundi.engine.shader.patching.CommentShaderPatch;
+import com.branwilliams.bundi.engine.shader.modular.*;
+import com.branwilliams.bundi.engine.shader.modular.features.BillboardFeature;
 import com.branwilliams.bundi.engine.util.Mathf;
 import com.branwilliams.fog.ParticleEmitter;
 import org.joml.Vector3f;
@@ -27,7 +24,6 @@ import org.joml.Vector3f;
 import java.util.Arrays;
 import java.util.function.Supplier;
 
-import static com.branwilliams.bundi.engine.util.Mathf.toCylindricalBillboardedModelMatrix;
 import static org.lwjgl.opengl.GL11.*;
 import static org.lwjgl.opengl.GL13.GL_TEXTURE0;
 import static org.lwjgl.opengl.GL13.glActiveTexture;
@@ -58,6 +54,10 @@ public class ParticleRenderPass extends RenderPass<RenderContext> {
 
     private static final VertexFormat<?> PARTICLE_VERTEX_FORMAT = VertexFormat.POSITION_2D_UV;
 
+    private static final MaterialFormat PARTICLE_MATERIAL_FORMAT = MaterialFormat.builder()
+            .texture(SurfaceInputs.BASE_COLOR)
+            .build();
+
     private final Scene scene;
 
     private final Supplier<Camera> camera;
@@ -82,14 +82,12 @@ public class ParticleRenderPass extends RenderPass<RenderContext> {
     @Override
     public void init(RenderContext renderContext, Engine engine, Window window) throws InitializationException {
         try {
-//            Environment environment = new Environment(null, null, null, null);
-//            EnvironmentShaderModule environmentShaderModule = new EnvironmentShaderModule(() -> environment,
-//                    PARTICLE_VERTEX_FORMAT, MaterialFormat.DIFFUSE_SAMPLER2D, DEFAULT_MATERIAL_NAME);
-            shaderProgram = new ModularShaderProgram(PARTICLE_VERTEX_FORMAT,
-                    MaterialFormat.DIFFUSE_SAMPLER2D,
-                    Arrays.asList(new BillboardShaderModule(), new ParticleColorShaderModule()));
+            // Unlit, textured quads facing the camera. Each particle binds its own texture to the base color slot.
+            shaderProgram = new ModularShaderProgram(PARTICLE_VERTEX_FORMAT, PARTICLE_MATERIAL_FORMAT,
+                    ShadingModels.UNLIT, Arrays.asList(new BillboardFeature(), new ParticleAlphaFeature()),
+                    OutputTarget.DIRECT);
         } catch (ShaderInitializationException | ShaderUniformException e) {
-            e.printStackTrace();
+            throw new InitializationException("Unable to create the particle shader program!", e);
         }
 
         createParticleMesh();
@@ -115,8 +113,7 @@ public class ParticleRenderPass extends RenderPass<RenderContext> {
 //        glBlendFunc(GL_ONE, GL_ONE);
         glEnable(GL_DEPTH_TEST);
         shaderProgram.bind();
-        shaderProgram.setProjectionMatrix(renderContext.getProjection());
-        shaderProgram.setViewMatrix(camera.get());
+        shaderProgram.bindFrame(new FrameContext(renderContext.getProjection(), camera.get()));
 
         glActiveTexture(GL_TEXTURE0);
         for (IEntity entity : scene.getEs().getEntities(particleEmitterMatcher)) {
@@ -134,7 +131,7 @@ public class ParticleRenderPass extends RenderPass<RenderContext> {
                         minDistanceForFade) / minDistanceForFade;
                 alpha = Math.min(alpha, someEasingFunc(distanceFadeFactor));
 
-                shaderProgram.setUniform(ParticleColorShaderModule.ALPHA_UNIFORM,
+                shaderProgram.setUniform(ParticleAlphaFeature.ALPHA_UNIFORM,
                         Mathf.clamp(alpha, 0F, 1F));
 
                 particle.texture.bind();
@@ -159,27 +156,22 @@ public class ParticleRenderPass extends RenderPass<RenderContext> {
         return -Float.compare(p1.getDistance(cameraPos), p2.getDistance(cameraPos));
     }
 
-    public static class ParticleColorShaderModule extends AbstractShaderModule {
+    /**
+     * Fades particles: the output alpha is limited by a per-particle uniform.
+     * */
+    public static class ParticleAlphaFeature implements ShaderFeature {
 
         public static final String ALPHA_UNIFORM = "alpha";
 
-        public ParticleColorShaderModule() {
-            this.addShaderPatches(new CommentShaderPatch(ModularShaderConstants.FRAG_MAIN_COMMENT,
-                    (s) -> "pixelColor = materialDiffuse;\n" +
-                            "pixelColor.a = min(pixelColor.a, " + ALPHA_UNIFORM + ");\n",
-                            CommentShaderPatch.ModificationType.PREPEND),
-                    new FragUniformPatch("float " + ALPHA_UNIFORM));
+        @Override
+        public String key() {
+            return "particleAlpha";
         }
 
         @Override
-        public void createUniforms(ShaderProgram shaderProgram, VertexFormat<?> vertexFormat,
-                                   MaterialFormat materialFormat, String materialName) throws ShaderUniformException {
-            shaderProgram.createUniform(ALPHA_UNIFORM);
-        }
-
-        @Override
-        public void update(ShaderProgram shaderProgram, Projection projection, Camera camera) {
-
+        public void contribute(ShaderBuildContext ctx) {
+            ctx.uniform(ShaderStage.FRAGMENT, GlslType.FLOAT, ALPHA_UNIFORM);
+            ctx.snippet(Slot.POST, 0, "color.a = min(color.a, " + ALPHA_UNIFORM + ");");
         }
     }
 

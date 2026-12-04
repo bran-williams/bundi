@@ -24,10 +24,17 @@ public class VoxelRegistry {
      * */
     private Map<String, Voxel> voxels;
 
+    /**
+     * Another mapping of voxel to a unique id for smaller storage purposes.
+     * */
+    private Map<Integer, Voxel> mapUniqueIdToVoxel;
+    private Map<Voxel, Integer> mapVoxelToUniqueId;
+
     /***
      * List of all voxels, sorted alphabetically by identifier.
      */
     private List<String> sortedVoxelIdentifiers;
+
 
     public VoxelRegistry(Map<String, VoxelProperties> voxelProperties) {
         this.voxelProperties = voxelProperties;
@@ -56,6 +63,28 @@ public class VoxelRegistry {
                 .filter((v) -> !v.equalsIgnoreCase(VoxelIdentifiers.AIR.normalized()))
                 .sorted()
                 .collect(Collectors.toList());
+
+        createUniqueIdVoxelMappings();
+    }
+
+    private void createUniqueIdVoxelMappings() {
+        this.mapUniqueIdToVoxel = new HashMap<>();
+        this.mapVoxelToUniqueId = new HashMap<>();
+
+        int id = 0;
+        for (Voxel voxel : voxels.values()) {
+            this.mapVoxelToUniqueId.put(voxel, id);
+            this.mapUniqueIdToVoxel.put(id, voxel);
+            id++;
+        }
+    }
+
+    public Voxel getVoxel(int uniqueId) {
+        return this.mapUniqueIdToVoxel.get(uniqueId);
+    }
+
+    public Integer getUniqueId(Voxel voxel) {
+        return this.mapVoxelToUniqueId.get(voxel);
     }
 
     public VoxelProperties getVoxelProperties(VoxelIdentifier voxelId) {

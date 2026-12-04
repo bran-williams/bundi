@@ -7,15 +7,13 @@ import com.branwilliams.bundi.engine.core.window.Window;
 import com.branwilliams.bundi.engine.material.Material;
 import com.branwilliams.bundi.engine.mesh.Mesh;
 import com.branwilliams.bundi.engine.mesh.MeshRenderer;
-import com.branwilliams.bundi.engine.shader.FrameBufferObject;
 import com.branwilliams.bundi.engine.shader.ShaderInitializationException;
 import com.branwilliams.bundi.engine.shader.ShaderUniformException;
-import com.branwilliams.bundi.voxel.scene.VoxelScene;
+import com.branwilliams.bundi.voxel.scene.VoxelPlayGameScene;
 import com.branwilliams.bundi.voxel.render.mesh.ChunkMesh;
 import com.branwilliams.bundi.voxel.render.pipeline.VoxelRenderContext;
 import com.branwilliams.bundi.voxel.render.pipeline.shaders.ChunkShaderProgram;
 import com.branwilliams.bundi.voxel.world.VoxelWorld;
-import com.branwilliams.bundi.voxel.world.chunk.ChunkPos;
 import com.branwilliams.bundi.voxel.world.chunk.VoxelChunk;
 
 import static org.lwjgl.opengl.GL11.*;
@@ -28,11 +26,11 @@ public class ChunkRenderPass extends RenderPass<VoxelRenderContext> {
 
     private static final float CHUNK_ANIMATION_HEIGHT = 50;
 
-    private final VoxelScene scene;
+    private final VoxelPlayGameScene scene;
 
     private ChunkShaderProgram chunkShaderProgram;
 
-    public ChunkRenderPass(VoxelScene scene) {
+    public ChunkRenderPass(VoxelPlayGameScene scene) {
         this.scene = scene;
     }
 
@@ -72,12 +70,9 @@ public class ChunkRenderPass extends RenderPass<VoxelRenderContext> {
         renderContext.getFrustum().update(renderContext.getProjection(), scene.getCamera());
 
         VoxelWorld world = scene.getVoxelWorld();
-        world.getChunkMeshStorage().unloadMeshes();
 
-        for (ChunkPos chunkPos : world.getChunkMeshStorage().getChunkPositionsForMeshes()) {
-            VoxelChunk chunk = world.getChunks().getChunk(chunkPos);
-            ChunkMesh chunkMesh = world.getChunkMesh(chunk);
-
+        world.getChunkMeshStorage().updateForRender();
+        world.getChunkMeshStorage().renderMeshes(world, (chunk, chunkMesh) -> {
             if (shouldRenderMesh(renderContext, chunkMesh, chunk)) {
                 this.chunkShaderProgram.setModelMatrix(chunkMesh.getTransformable(CHUNK_ANIMATION_HEIGHT));
                 Mesh mesh = chunkMesh.getSolidMesh();
@@ -85,8 +80,7 @@ public class ChunkRenderPass extends RenderPass<VoxelRenderContext> {
                 MeshRenderer.render(mesh);
                 MeshRenderer.unbind(mesh, material);
             }
-        }
-
+        });
     }
 
     private boolean shouldRenderMesh(VoxelRenderContext renderContext, ChunkMesh chunkMesh, VoxelChunk voxelChunk) {

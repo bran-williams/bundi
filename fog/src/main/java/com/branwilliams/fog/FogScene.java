@@ -6,8 +6,8 @@ import com.branwilliams.bundi.engine.core.window.Window;
 import com.branwilliams.bundi.engine.core.pipeline.RenderContext;
 import com.branwilliams.bundi.engine.core.pipeline.RenderPipeline;
 import com.branwilliams.bundi.engine.material.Material;
-import com.branwilliams.bundi.engine.material.MaterialElement;
-import com.branwilliams.bundi.engine.material.MaterialFormat;
+import com.branwilliams.bundi.engine.material.SurfaceInputs;
+import com.branwilliams.bundi.engine.shader.modular.ShadingModels;
 import com.branwilliams.bundi.engine.mesh.Mesh;
 import com.branwilliams.bundi.engine.mesh.primitive.CubeMesh;
 import com.branwilliams.bundi.engine.mesh.primitive.SphereMesh;
@@ -33,6 +33,7 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 
+import static com.branwilliams.bundi.engine.util.ColorUtils.toVector3;
 import static com.branwilliams.bundi.engine.util.ColorUtils.toVector4;
 import static org.lwjgl.glfw.GLFW.*;
 
@@ -61,10 +62,7 @@ public class FogScene extends AbstractScene {
     private final float floorSize = 50F;
 
 //    private PointLight playerLight = null;
-    private PointLight playerLight = new PointLight(new Vector3f(cameraStartingPosition),
-            new Vector3f(0),
-            new Vector3f(1f),
-            new Vector3f(0.3F));
+    private PointLight playerLight = new PointLight(new Vector3f(cameraStartingPosition), new Vector3f(1F), 1F);
 
     private Environment environment;
 
@@ -140,25 +138,30 @@ public class FogScene extends AbstractScene {
         CubeMesh cubeWall1 = new CubeMesh(0.05F, 10F, 50F, 16F,
                 VertexFormat.POSITION_UV_NORMAL);
 
-        Material material0 = new Material(MaterialFormat.DIFFUSE_VEC4_SPECULAR_VEC4);
-        material0.setProperty(MaterialElement.SPECULAR, toVector4(new Color(0xFF999999)));
-        material0.setProperty(MaterialElement.DIFFUSE, toVector4(new Color(0xFF021eDD)));
+        Material material0 = Material.builder(ShadingModels.BLINN_PHONG)
+                .constant(SurfaceInputs.BASE_COLOR, toVector4(new Color(0xFF021eDD)))
+                .constant(SurfaceInputs.SPECULAR, toVector3(new Color(0xFF999999)))
+                .build();
 
-        Material material1 = new Material(MaterialFormat.DIFFUSE_VEC4_SPECULAR_VEC4);
-        material1.setProperty(MaterialElement.SPECULAR, toVector4(new Color(0xFF999999)));
-        material1.setProperty(MaterialElement.DIFFUSE, toVector4(new Color(0xFFffb800)));
+        Material material1 = Material.builder(ShadingModels.BLINN_PHONG)
+                .constant(SurfaceInputs.BASE_COLOR, toVector4(new Color(0xFFffb800)))
+                .constant(SurfaceInputs.SPECULAR, toVector3(new Color(0xFF999999)))
+                .build();
 
-        Material material2 = new Material(MaterialFormat.DIFFUSE_VEC4_SPECULAR_VEC4);
-        material2.setProperty(MaterialElement.SPECULAR, toVector4(new Color(0xFF999999)));
-        material2.setProperty(MaterialElement.DIFFUSE, toVector4(new Color(0xFFAE1500)));
+        Material material2 = Material.builder(ShadingModels.BLINN_PHONG)
+                .constant(SurfaceInputs.BASE_COLOR, toVector4(new Color(0xFFAE1500)))
+                .constant(SurfaceInputs.SPECULAR, toVector3(new Color(0xFF999999)))
+                .build();
 
-        Material material4 = new Material(MaterialFormat.DIFFUSE_VEC4_SPECULAR_VEC4);
-        material4.setProperty(MaterialElement.SPECULAR, toVector4(new Color(0xFF999999)));
-        material4.setProperty(MaterialElement.DIFFUSE, toVector4(new Color(0xFF007700)));
+        Material material4 = Material.builder(ShadingModels.BLINN_PHONG)
+                .constant(SurfaceInputs.BASE_COLOR, toVector4(new Color(0xFF007700)))
+                .constant(SurfaceInputs.SPECULAR, toVector3(new Color(0xFF999999)))
+                .build();
 
-        Material material5 = new Material(MaterialFormat.DIFFUSE_VEC4_SPECULAR_VEC4);
-        material5.setProperty(MaterialElement.SPECULAR, toVector4(new Color(0xFF999999)));
-        material5.setProperty(MaterialElement.DIFFUSE, toVector4(new Color(0xFFFFFFFF)));
+        Material material5 = Material.builder(ShadingModels.BLINN_PHONG)
+                .constant(SurfaceInputs.BASE_COLOR, toVector4(new Color(0xFFFFFFFF)))
+                .constant(SurfaceInputs.SPECULAR, toVector3(new Color(0xFF999999)))
+                .build();
 
         es.entity("cube0").component(
                 cubeMesh,
@@ -360,8 +363,9 @@ public class FogScene extends AbstractScene {
             TextureData textureData = textureLoader.loadTexture(diffusePath);
             Texture diffuse = new Texture(textureData, true);
 
-            material = new Material(MaterialFormat.DIFFUSE_SAMPLER2D);
-            material.setTexture(0, diffuse);
+            material = Material.builder(ShadingModels.BLINN_PHONG)
+                    .texture(SurfaceInputs.BASE_COLOR, diffuse)
+                    .build();
         } catch (IOException e) {
             e.printStackTrace();
         }
@@ -378,9 +382,10 @@ public class FogScene extends AbstractScene {
             textureData = textureLoader.loadTexture(specularPath);
             Texture specular = new Texture(textureData, true);
 
-            material = new Material(MaterialFormat.DIFFUSE_SPECULAR);
-            material.setTexture(0, diffuse);
-            material.setTexture(1, specular);
+            material = Material.builder(ShadingModels.BLINN_PHONG)
+                    .texture(SurfaceInputs.BASE_COLOR, diffuse)
+                    .texture(SurfaceInputs.SPECULAR, specular)
+                    .build();
         } catch (IOException e) {
             e.printStackTrace();
         }
@@ -397,9 +402,10 @@ public class FogScene extends AbstractScene {
             textureData = textureLoader.loadTexture(normalPath);
             Texture normal = new Texture(textureData, true);
 
-            material = new Material(MaterialFormat.DIFFUSE_NORMAL);
-            material.setTexture(0, diffuse);
-            material.setTexture(1, normal);
+            material = Material.builder(ShadingModels.BLINN_PHONG)
+                    .texture(SurfaceInputs.BASE_COLOR, diffuse)
+                    .texture(SurfaceInputs.NORMAL, normal)
+                    .build();
         } catch (IOException e) {
             e.printStackTrace();
         }
@@ -419,10 +425,11 @@ public class FogScene extends AbstractScene {
             textureData = textureLoader.loadTexture(specularPath);
             Texture specular = new Texture(textureData, true);
 
-            material = new Material(MaterialFormat.DIFFUSE_NORMAL_SPECULAR);
-            material.setTexture(0, diffuse);
-            material.setTexture(1, normal);
-            material.setTexture(2, specular);
+            material = Material.builder(ShadingModels.BLINN_PHONG)
+                    .texture(SurfaceInputs.BASE_COLOR, diffuse)
+                    .texture(SurfaceInputs.NORMAL, normal)
+                    .texture(SurfaceInputs.SPECULAR, specular)
+                    .build();
 
         } catch (IOException e) {
             e.printStackTrace();
@@ -444,10 +451,11 @@ public class FogScene extends AbstractScene {
             textureData = textureLoader.loadTexture(emissivePath);
             Texture emissive = new Texture(textureData, true);
 
-            material = new Material(MaterialFormat.DIFFUSE_SPECULAR_EMISSIVE);
-            material.setTexture(0, diffuse);
-            material.setTexture(1, specular);
-            material.setTexture(2, emissive);
+            material = Material.builder(ShadingModels.BLINN_PHONG)
+                    .texture(SurfaceInputs.BASE_COLOR, diffuse)
+                    .texture(SurfaceInputs.SPECULAR, specular)
+                    .texture(SurfaceInputs.EMISSIVE, emissive)
+                    .build();
 
         } catch (IOException e) {
             e.printStackTrace();

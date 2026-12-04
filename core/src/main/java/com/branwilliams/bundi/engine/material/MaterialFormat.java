@@ -1,215 +1,224 @@
 package com.branwilliams.bundi.engine.material;
 
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Objects;
+import com.branwilliams.bundi.engine.shader.GlslType;
+import com.branwilliams.bundi.engine.shader.dynamic.VertexElement;
+
+import java.util.*;
 
 /**
- * @author Brandon
- * @since September 17, 2019
+ * The shape of a material: which {@link SurfaceInput}s it provides, where each one comes from, which texture slots it
+ * has and how textures are mapped. It never holds values, so materials that differ only in their textures and
+ * constants share a format and a compiled shader.
+ * <br/><br/>
+ * Formats are immutable and compared structurally. Build one with {@link #builder()}, or let
+ * {@link Material#builder} derive it.
  */
-public class MaterialFormat {
+public final class MaterialFormat {
 
-    public static final int NO_TEXTURE_INDEX = -1;
+    /** A format with no inputs. Every surface field takes its default. */
+    public static final MaterialFormat EMPTY = builder().build();
 
-    public static MaterialFormat DIFFUSE_NORMAL = new MaterialFormat().addElement(MaterialElement.DIFFUSE,
-            MaterialElementType.SAMPLER_2D, "diffuse").addElement(MaterialElement.NORMAL,
-            MaterialElementType.SAMPLER_2D, "normal");
+    private final Map<SurfaceInput<?>, InputSource> sources;
 
-    public static MaterialFormat DIFFUSE_NORMAL_SPECULAR = new MaterialFormat().addElement(MaterialElement.DIFFUSE,
-            MaterialElementType.SAMPLER_2D, "diffuse").addElement(MaterialElement.NORMAL,
-            MaterialElementType.SAMPLER_2D, "normal").addElement(MaterialElement.SPECULAR,
-            MaterialElementType.SAMPLER_2D, "specular");
+    private final List<TextureSlot> slots;
 
-    public static MaterialFormat DIFFUSE_NORMAL_SPECULAR_EMISSIVE = new MaterialFormat().addElement(MaterialElement.DIFFUSE,
-            MaterialElementType.SAMPLER_2D, "diffuse").addElement(MaterialElement.NORMAL,
-            MaterialElementType.SAMPLER_2D, "normal").addElement(MaterialElement.SPECULAR,
-            MaterialElementType.SAMPLER_2D, "specular").addElement(MaterialElement.EMISSIVE,
-            MaterialElementType.SAMPLER_2D, "emissive");
+    private final TextureMapping mapping;
 
-    public static MaterialFormat DIFFUSE_SPECULAR = new MaterialFormat().addElement(MaterialElement.DIFFUSE,
-            MaterialElementType.SAMPLER_2D, "diffuse").addElement(MaterialElement.SPECULAR,
-            MaterialElementType.SAMPLER_2D, "specular");
+    private MaterialFormat(Map<SurfaceInput<?>, InputSource> sources, List<TextureSlot> slots,
+                           TextureMapping mapping) {
+        this.sources = Collections.unmodifiableMap(new LinkedHashMap<>(sources));
+        this.slots = Collections.unmodifiableList(new ArrayList<>(slots));
+        this.mapping = mapping;
+    }
 
-    public static MaterialFormat DIFFUSE_SPECULAR_EMISSIVE = new MaterialFormat().addElement(MaterialElement.DIFFUSE,
-            MaterialElementType.SAMPLER_2D, "diffuse").addElement(MaterialElement.SPECULAR,
-            MaterialElementType.SAMPLER_2D, "specular").addElement(MaterialElement.EMISSIVE,
-            MaterialElementType.SAMPLER_2D, "emissive");
-
-
-    public static MaterialFormat DIFFUSE_SAMPLER2D = new MaterialFormat().addElement(MaterialElement.DIFFUSE,
-            MaterialElementType.SAMPLER_2D, "diffuse");
-
-    public static MaterialFormat DIFFUSE_VEC4 = new MaterialFormat().addElement(MaterialElement.DIFFUSE,
-            MaterialElementType.VEC4, "diffuse");
-
-    public static MaterialFormat DIFFUSE_VEC3 = new MaterialFormat().addElement(MaterialElement.DIFFUSE,
-            MaterialElementType.VEC3, "diffuse");
-
-    public static MaterialFormat DIFFUSE_VEC4_SPECULAR_VEC4 = new MaterialFormat().addElement(MaterialElement.DIFFUSE,
-            MaterialElementType.VEC4, "diffuse").addElement(MaterialElement.SPECULAR,
-            MaterialElementType.VEC4, "specular");
-
-    private final Map<MaterialElement, MaterialEntry> elements;
+    public static Builder builder() {
+        return new Builder();
+    }
 
     /**
-     * Count the texture entries in order to determine their indices.
+     * @return A builder initialized with this format, for deriving a modified format.
      * */
-    private int samplerCount = 0;
-
-    public MaterialFormat() {
-        this.elements = new HashMap<>();
+    public Builder toBuilder() {
+        Builder builder = new Builder();
+        builder.sources.putAll(sources);
+        builder.slots.addAll(slots);
+        builder.mapping = mapping;
+        return builder;
     }
 
-    public <T> MaterialFormat addElement(MaterialElement materialElement, MaterialElementType materialElementType,
-                                         String variableName) {
-        if (elements.containsKey(materialElement)) {
-            throw new IllegalArgumentException(materialElement.name() + " is already specified!");
+    /**
+     * @return Each provided input mapped to its source, in declaration order.
+     * */
+    public Map<SurfaceInput<?>, InputSource> getSources() {
+        return sources;
+    }
+
+    public InputSource getSource(SurfaceInput<?> input) {
+        return sources.get(input);
+    }
+
+    public boolean hasInput(SurfaceInput<?> input) {
+        return sources.containsKey(input);
+    }
+
+    public List<TextureSlot> getSlots() {
+        return slots;
+    }
+
+    public TextureSlot getSlot(String name) {
+        for (TextureSlot slot : slots) {
+            if (slot.name().equals(name)) {
+                return slot;
+            }
         }
-
-        int index = NO_TEXTURE_INDEX;
-
-        if (materialElementType.isSampler) {
-            index = samplerCount;
-            samplerCount++;
-        }
-
-        elements.put(materialElement, new MaterialEntry(materialElement, materialElementType, variableName, index));
-
-        return this;
+        return null;
     }
 
-    public String toGLSLUniform(String materialName) {
-        String uniform = "struct Material { \n";
-        for (MaterialEntry entry : elements.values()) {
-            uniform += "    " + entry.elementType.glslType + " " + entry.variableName + ";\n";
-        }
-        uniform += "}; \n" +
-                "uniform Material " + materialName + ";\n";
-        return uniform;
+    public boolean hasTextures() {
+        return !slots.isEmpty();
     }
 
-    public boolean hasElement(MaterialElement materialElement) {
-        return elements.containsKey(materialElement);
-    }
-
-    public boolean hasElementAsSampler(MaterialElement materialElement) {
-        return elements.containsKey(materialElement) && elements.get(materialElement).elementType.isSampler;
-    }
-
-    public boolean hasSampler() {
-        return samplerCount > 0;
-    }
-
-    public MaterialEntry getElement(MaterialElement element) {
-        return elements.getOrDefault(element, null);
-    }
-
-    public Map<MaterialElement, MaterialEntry> getElements() {
-        return elements;
-    }
-
-    public static MaterialFormat none() {
-        return EmptyMaterialFormat.instance;
-    }
-
-    public static class MaterialEntry {
-
-        public final MaterialElement element;
-
-        public final MaterialElementType elementType;
-
-        public final String variableName;
-
-        public final int textureIndex;
-
-        public MaterialEntry(MaterialElement element, MaterialElementType elementType, String variableName,
-                             int textureIndex) {
-            this.element = element;
-            this.elementType = elementType;
-            this.variableName = variableName;
-            this.textureIndex = textureIndex;
-        }
-
-        public String getVariable(String materialName) {
-            return materialName + "." + variableName;
-        }
-
-        @Override
-        public boolean equals(Object o) {
-            if (this == o) return true;
-            if (o == null || getClass() != o.getClass()) return false;
-            MaterialEntry that = (MaterialEntry) o;
-            return textureIndex == that.textureIndex &&
-                    element == that.element &&
-                    elementType == that.elementType &&
-                    Objects.equals(variableName, that.variableName);
-        }
-
-        @Override
-        public int hashCode() {
-            return Objects.hash(element, elementType, variableName, textureIndex);
-        }
-
-        @Override
-        public String toString() {
-            return "MaterialEntry{" +
-                    "element=" + element +
-                    ", elementType=" + elementType +
-                    ", variableName='" + variableName + '\'' +
-                    ", textureIndex=" + textureIndex +
-                    '}';
-        }
+    public TextureMapping getMapping() {
+        return mapping;
     }
 
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
-        if (o == null || getClass() != o.getClass()) return false;
+        if (!(o instanceof MaterialFormat)) return false;
         MaterialFormat that = (MaterialFormat) o;
-        return Objects.equals(elements, that.elements);
+        return sources.equals(that.sources) && slots.equals(that.slots) && mapping == that.mapping;
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(elements);
+        return Objects.hash(sources, slots, mapping);
     }
 
     @Override
     public String toString() {
-        return "MaterialFormat{" +
-                "elements=" + elements +
-                ", textureCount=" + samplerCount +
-                '}';
+        return "MaterialFormat{sources=" + sources + ", slots=" + slots + ", mapping=" + mapping + '}';
     }
 
-    private static class EmptyMaterialFormat extends MaterialFormat {
+    public static final class Builder {
 
-        private static final EmptyMaterialFormat instance = new EmptyMaterialFormat();
+        private final Map<SurfaceInput<?>, InputSource> sources = new LinkedHashMap<>();
 
-        private EmptyMaterialFormat() {
-            super();
-        }
+        private final List<TextureSlot> slots = new ArrayList<>();
 
-        @Override
-        public String toGLSLUniform(String materialName) {
-            return "";
-        }
+        private TextureMapping mapping = TextureMapping.UV;
 
-        @Override
-        public <T> MaterialFormat addElement(MaterialElement materialElement, MaterialElementType materialElementType,
-                                             String variableName) {
+        private Builder() {}
+
+        /**
+         * Declares a texture slot holding a texture with linear (non-sRGB) storage, assigned to the next free
+         * texture unit. Declaring an existing slot is a no-op.
+         * */
+        public Builder slot(String name) {
+            if (findSlot(name) == null) {
+                return slot(name, false);
+            }
             return this;
         }
 
-        @Override
-        public MaterialEntry getElement(MaterialElement element) {
+        /**
+         * Declares a texture slot, assigned to the next free texture unit.
+         *
+         * @param srgb True if the slot's texture is stored as sRGB.
+         * */
+        public Builder slot(String name, boolean srgb) {
+            TextureSlot existing = findSlot(name);
+            if (existing == null) {
+                slots.add(new TextureSlot(name, slots.size(), srgb));
+            } else if (existing.srgb() != srgb) {
+                throw new IllegalArgumentException("Texture slot " + name + " is declared both as sRGB and linear");
+            }
+            return this;
+        }
+
+        /**
+         * Reads the input from its own texture slot, named after the input, using the default channels for its type.
+         * The texture is expected to have linear (non-sRGB) storage.
+         * */
+        public Builder texture(SurfaceInput<?> input) {
+            return texture(input, input.name(), input.type().defaultSwizzle());
+        }
+
+        /**
+         * Reads the input from its own texture slot, named after the input, using the default channels for its type.
+         *
+         * @param srgb True if the slot's texture is stored as sRGB.
+         * */
+        public Builder texture(SurfaceInput<?> input, boolean srgb) {
+            slot(input.name(), srgb);
+            return texture(input, input.name(), input.type().defaultSwizzle());
+        }
+
+        /**
+         * Reads the input from channels of the given slot, declaring the slot if needed.
+         * */
+        public Builder texture(SurfaceInput<?> input, String slot, String swizzle) {
+            checkSwizzle(input, swizzle);
+            slot(slot);
+            return put(input, new InputSource.TextureChannel(slot, swizzle));
+        }
+
+        /**
+         * Reads the input from a material uniform.
+         * */
+        public Builder constant(SurfaceInput<?> input) {
+            if (input.equals(SurfaceInputs.NORMAL)) {
+                throw new IllegalArgumentException("A normal map must come from a texture");
+            }
+            return put(input, new InputSource.Constant());
+        }
+
+        /**
+         * Reads the input from a vertex attribute.
+         * */
+        public Builder vertexAttribute(SurfaceInput<?> input, VertexElement element, String swizzle) {
+            checkSwizzle(input, swizzle);
+            return put(input, new InputSource.VertexAttribute(element, swizzle));
+        }
+
+        /**
+         * Uses a fixed GLSL expression for the input.
+         * */
+        public Builder literal(SurfaceInput<?> input, String glsl) {
+            return put(input, new InputSource.Literal(glsl));
+        }
+
+        public Builder mapping(TextureMapping mapping) {
+            this.mapping = Objects.requireNonNull(mapping);
+            return this;
+        }
+
+        public MaterialFormat build() {
+            return new MaterialFormat(sources, slots, mapping);
+        }
+
+        private Builder put(SurfaceInput<?> input, InputSource source) {
+            sources.put(Objects.requireNonNull(input), source);
+            return this;
+        }
+
+        private TextureSlot findSlot(String name) {
+            for (TextureSlot slot : slots) {
+                if (slot.name().equals(name)) {
+                    return slot;
+                }
+            }
             return null;
         }
 
-        @Override
-        public Map<MaterialElement, MaterialEntry> getElements() {
-            return new HashMap<>();
+        private static void checkSwizzle(SurfaceInput<?> input, String swizzle) {
+            int expected = input.type().components();
+            // A vec4 may be read from three channels; the fourth becomes 1.0.
+            boolean ok = swizzle.length() == expected || (input.type() == GlslType.VEC4 && swizzle.length() == 3);
+            if (!ok) {
+                throw new IllegalArgumentException(String.format("Swizzle '%s' does not fit %s (%s)", swizzle,
+                        input.name(), input.type().glsl()));
+            }
         }
     }
 }

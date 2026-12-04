@@ -145,6 +145,9 @@ public final class EngineLauncher {
             throw new RuntimeException(String.format("Unable to parse configuration file '%s'.",
                     path.toAbsolutePath()), e);
         }
+        // AWT's EDT is a non-daemon thread; once started by some AWT utilities, it keeps the JVM alive after
+        // the engine loop exits. Explicit exit ensures a clean shutdown.
+        System.exit(0);
     }
 
 }

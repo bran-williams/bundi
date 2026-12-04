@@ -19,18 +19,18 @@ public class VoxelChunk implements Destructible {
 
     public final ChunkPos chunkPos;
 
-    private Grid3i<Voxel> kernel;
+    private IntGrid kernel;
 
-    private Grid3i<Integer> lightmap;
+    private IntGrid lightmap;
 
     private boolean dirty = true;
 
     private AABB aabb;
 
-    public VoxelChunk(ChunkPos chunkPos, Grid3i<Voxel> kernel) {
+    public VoxelChunk(ChunkPos chunkPos, IntGrid kernel) {
         this.chunkPos = chunkPos;
         this.kernel = kernel;
-        this.lightmap = new Grid3i<>(Integer[]::new, kernel.getWidth(), kernel.getHeight(), kernel.getDepth());
+        this.lightmap = new IntGrid(kernel.getWidth(), kernel.getHeight(), kernel.getDepth());
         this.aabb = new AABB(chunkPos.getWorldX(), 0F, chunkPos.getWorldZ(),
                 chunkPos.getWorldX() + VoxelConstants.CHUNK_X_SIZE,
                 VoxelConstants.CHUNK_Y_SIZE,
@@ -40,14 +40,14 @@ public class VoxelChunk implements Destructible {
     /**
      *
      * */
-    public Voxel getVoxelAtPosition(float x, float y, float z) {
+    public Integer getVoxelAtPosition(float x, float y, float z) {
         return getVoxelAtPosition(Mathf.floor(x), Mathf.floor(y), Mathf.floor(z));
     }
 
     /**
      *
      * */
-    public Voxel getVoxelAtPosition(int x, int y, int z) {
+    public Integer getVoxelAtPosition(int x, int y, int z) {
         return getVoxel(ChunkPos.toKernelX(x), y, ChunkPos.toKernelZ(z));
     }
 
@@ -89,7 +89,7 @@ public class VoxelChunk implements Destructible {
      * @param z The z position within this chunks kernel (MIN_KERNEL_Z ~ MAX_KERNEL_Z)
      * @return The {@link Voxel} stored within this chunks kernel at the kernel x, y, and z coordinates.
      * */
-    public Voxel getVoxelFacingPosition(int x, int y, int z, VoxelFace face) {
+    public Integer getVoxelFacingPosition(int x, int y, int z, VoxelFace face) {
         return getVoxel(x + face.xDirection, y + face.yDirection, z + face.zDirection);
     }
 
@@ -102,7 +102,7 @@ public class VoxelChunk implements Destructible {
      * @param z The z position within this chunks kernel (MIN_KERNEL_Z ~ MAX_KERNEL_Z)
      * @return The {@link Voxel} stored within this chunks kernel at the kernel x, y, and z coordinates.
      * */
-    public Voxel getVoxel(int x, int y, int z) {
+    public Integer getVoxel(int x, int y, int z) {
         x = Mathf.clamp(x, 0, kernel.getWidth() - 1);
         y = Mathf.clamp(y, 0, kernel.getHeight() - 1);
         z = Mathf.clamp(z, 0, kernel.getDepth() - 1);
@@ -120,7 +120,7 @@ public class VoxelChunk implements Destructible {
      * @param z The z position within this chunks kernel (MIN_KERNEL_Z ~ MAX_KERNEL_Z)
      * @return True if any changes occurred to this chunk.
      * */
-    public boolean setVoxel(Voxel voxel, int x, int y, int z) {
+    public boolean setVoxel(Integer voxel, int x, int y, int z) {
         x = Mathf.clamp(x, 0, kernel.getWidth() - 1);
         y = Mathf.clamp(y, 0, kernel.getHeight() - 1);
         z = Mathf.clamp(z, 0, kernel.getDepth() - 1);
@@ -210,11 +210,11 @@ public class VoxelChunk implements Destructible {
         lightmap = null;
     }
 
-    public Grid3i<Voxel> getKernel() {
+    public IntGrid getKernel() {
         return kernel;
     }
 
-    public Grid3i<Integer> getLightmap() {
+    public IntGrid getLightmap() {
         return lightmap;
     }
 

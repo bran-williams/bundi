@@ -21,7 +21,8 @@ public enum VoxelIdentifiers implements VoxelIdentifier {
 
     OAK_PLANKS,
     OAK_LOG,
-    OAK_LEAVES;
+    OAK_LEAVES,
+    FLOWER;
 
     @Override
     public String getId() {

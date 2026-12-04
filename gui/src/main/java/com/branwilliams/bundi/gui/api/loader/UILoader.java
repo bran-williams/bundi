@@ -62,6 +62,7 @@ public class UILoader {
         addComponentFactory(new ComboBoxFactory());
         addElementFactory(new ListLayoutFactory());
         addElementFactory(new GridLayoutFactory());
+        addElementFactory(new FlexLayoutFactory());
         addElementFactory(new FontDataFactory(fontCache));
         addElementFactory(new PopupContainerFactory());
         addElementFactory(new ButtonFactory());

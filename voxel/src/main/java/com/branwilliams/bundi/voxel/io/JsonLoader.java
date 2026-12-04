@@ -5,6 +5,7 @@ import com.branwilliams.bundi.engine.deserializers.KeycodeDeserializer;
 import com.branwilliams.bundi.engine.core.Keycodes;
 import com.branwilliams.bundi.engine.util.IOUtils;
 import com.branwilliams.bundi.voxel.voxels.model.VoxelProperties;
+import com.branwilliams.bundi.voxel.voxels.model.VoxelPropertiesDeserializer;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 
@@ -29,7 +30,7 @@ public class JsonLoader {
     public void initialize(Keycodes keycodes) {
         GsonBuilder gsonBuilder = new GsonBuilder().enableComplexMapKeySerialization()
                 .setPrettyPrinting();
-        gsonBuilder.registerTypeAdapter(VoxelProperties.class, new VoxelProperties.VoxelPropertiesDeserializer());
+        gsonBuilder.registerTypeAdapter(VoxelProperties.class, new VoxelPropertiesDeserializer());
         gsonBuilder.registerTypeAdapter(Keycode.class, new KeycodeDeserializer(keycodes));
         gson = gsonBuilder.create();
     }

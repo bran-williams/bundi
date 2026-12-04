@@ -26,7 +26,7 @@ public class TextFieldRenderer extends AbstractComponentRenderer<TextField> {
     public void render(TextField textField) {
         boolean mouseDown = toolbox.getWindow().isMouseButtonPressed(0);
 
-        if (textField.getTag().equals("lined")) {
+        if (textField.getStyle() == TextField.Style.LINED) {
             Color lineColor = getColorWithEffects(textField.isTyping() ? toolbox.get(COLOR_HIGHLIGHT) : toolbox.<Color>get(COLOR_DEFAULT).brighter(), textField.isHovered(), mouseDown);
             //shapeRenderer.drawLine(textField.getX(), textField.getY() + textField.getHeight() - 1, textField.getX() + textField.getWidth(), textField.getY() + textField.getHeight() - 1, lineColor);
             shapeRenderer.drawRect(textField.getX(), textField.getY() + textField.getHeight() - 2, textField.getX() + textField.getWidth(), textField.getY() + textField.getHeight(), lineColor);

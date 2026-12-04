@@ -77,6 +77,28 @@ public class TextureLoader {
         return new TextureInfo(width, height, components);
     }
 
+    /**
+     * Loads a {@link TextureData} from a classpath resource path (e.g. {@code "stickers/logo.png"}).
+     * Unlike {@link #loadTexture(String)}, this does not resolve relative to the asset directory —
+     * it reads directly from the classpath using {@link IOUtils#readResourceAsByteBuffer}.
+     */
+    public TextureData loadTextureFromResource(String resourcePath) throws IOException {
+        ByteBuffer imageBuffer = IOUtils.readResourceAsByteBuffer(resourcePath, 8 * 1024);
+        int[] width = new int[1];
+        int[] height = new int[1];
+        int[] channels = new int[1];
+        ByteBuffer buffer = STBImage.stbi_load_from_memory(imageBuffer, width, height, channels, 0);
+        MemoryUtil.memFree(imageBuffer);
+        if (buffer == null) {
+            String msg = "Failed to load resource texture: " + resourcePath + " Reason: " + STBImage.stbi_failure_reason();
+            log.error(msg);
+            throw new IOException(msg);
+        }
+        log.info("{}: width={}, height={}, channels={}", resourcePath, width[0], height[0], channels[0]);
+        int format = getFormatFromChannels(channels[0]);
+        return new TextureData(width[0], height[0], channels[0], format, buffer);
+    }
+
     public TextureData loadTexture(File textureLocation) throws IOException {
         int[] width = new int[1];
         int[] height = new int[1];
@@ -108,6 +130,13 @@ public class TextureLoader {
      * </pre>
      * */
     public CubeMapTexture loadCubeMapTexture(String csvFile) throws IOException {
+        return loadCubeMapTexture(csvFile, false);
+    }
+
+    /**
+     * @param srgb True to store the faces as sRGB, so sampling returns linear color.
+     * */
+    public CubeMapTexture loadCubeMapTexture(String csvFile, boolean srgb) throws IOException {
         String lines = IOUtils.readFile(directory, csvFile, null);
 
         TextureData[] textureDatas = new TextureData[6];
@@ -133,7 +162,7 @@ public class TextureLoader {
             textureDatas[index] = textureData;
             index++;
         }
-        return new CubeMapTexture(width, height, textureDatas);
+        return new CubeMapTexture(width, height, srgb, null, textureDatas);
     }
 
     public SpriteSheet loadSpriteSheet(String spriteSheetFile, int spriteWidth, int spriteHeight) throws IOException {

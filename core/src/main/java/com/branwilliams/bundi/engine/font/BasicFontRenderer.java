@@ -27,6 +27,8 @@ public class BasicFontRenderer implements FontRenderer {
 	public int drawString(FontData fontData, String text, int x, int y, int color) {
         if (!fontData.hasFont())
             return 0;
+        if (text == null)
+            text = "null";
         float r = ColorUtils.redf(color) / 255F;
         float g = ColorUtils.greenf(color) / 255F;
         float b = ColorUtils.bluef(color) / 255F;

@@ -3,7 +3,7 @@ package com.branwilliams.bundi.voxel.render;
 import com.branwilliams.bundi.engine.core.AbstractRenderer;
 import com.branwilliams.bundi.engine.core.Engine;
 import com.branwilliams.bundi.engine.core.window.Window;
-import com.branwilliams.bundi.voxel.scene.VoxelScene;
+import com.branwilliams.bundi.voxel.scene.VoxelPlayGameScene;
 import com.branwilliams.bundi.voxel.render.pipeline.VoxelRenderContext;
 import com.branwilliams.bundi.voxel.render.pipeline.VoxelRenderPipeline;
 
@@ -14,7 +14,7 @@ import static org.lwjgl.opengl.GL11.*;
  */
 public class VoxelRenderer extends AbstractRenderer<VoxelRenderContext> {
 
-    public VoxelRenderer(VoxelScene scene, VoxelRenderPipeline renderPipeline) {
+    public VoxelRenderer(VoxelPlayGameScene scene, VoxelRenderPipeline renderPipeline) {
         super("VoxelRenderer", scene, renderPipeline);
     }
 

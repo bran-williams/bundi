@@ -4,12 +4,13 @@ import com.branwilliams.bundi.engine.core.Engine;
 import com.branwilliams.bundi.engine.core.window.Window;
 import com.branwilliams.bundi.engine.core.pipeline.InitializationException;
 import com.branwilliams.bundi.engine.core.pipeline.RenderPass;
+import com.branwilliams.bundi.engine.mesh.Mesh;
 import com.branwilliams.bundi.engine.mesh.MeshRenderer;
 import com.branwilliams.bundi.engine.shader.FrameBufferObject;
 import com.branwilliams.bundi.engine.shader.ShaderInitializationException;
 import com.branwilliams.bundi.engine.shader.ShaderUniformException;
-import com.branwilliams.bundi.engine.skybox.Skybox;
-import com.branwilliams.bundi.voxel.scene.VoxelScene;
+import com.branwilliams.bundi.engine.skybox.SkyboxMesh;
+import com.branwilliams.bundi.voxel.scene.VoxelPlayGameScene;
 import com.branwilliams.bundi.voxel.render.pipeline.VoxelRenderContext;
 import com.branwilliams.bundi.voxel.render.pipeline.shaders.AtmosphereShaderProgram;
 import org.slf4j.Logger;
@@ -23,13 +24,17 @@ import static org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT;
  */
 public class AtmosphereRenderPass extends RenderPass<VoxelRenderContext> {
 
+    private static final float SUN_POWER = 256F;
+
     private final Logger log = LoggerFactory.getLogger(getClass());
 
-    private final VoxelScene scene;
+    private final VoxelPlayGameScene scene;
 
     private AtmosphereShaderProgram atmosphereShaderProgram;
 
-    public AtmosphereRenderPass(VoxelScene scene) {
+    private Mesh skyboxMesh;
+
+    public AtmosphereRenderPass(VoxelPlayGameScene scene) {
         this.scene = scene;
     }
 
@@ -41,6 +46,8 @@ public class AtmosphereRenderPass extends RenderPass<VoxelRenderContext> {
             log.error("Unable to create skybox shader program!");
             throw new InitializationException(e);
         }
+//        skyboxMesh = new SphereMesh(250, 50, 50, VertexFormat.POSITION, true);
+        skyboxMesh = new SkyboxMesh(500);
     }
 
     @Override
@@ -56,14 +63,14 @@ public class AtmosphereRenderPass extends RenderPass<VoxelRenderContext> {
         this.atmosphereShaderProgram.bind();
         this.atmosphereShaderProgram.setProjectionMatrix(renderContext.getProjection());
         this.atmosphereShaderProgram.setViewMatrix(this.scene.getCamera());
-        this.atmosphereShaderProgram.setAtmosphere(this.scene.getAtmosphere());
-        Skybox skybox = this.scene.getSkybox();
-        MeshRenderer.render(skybox.getMesh(), skybox.getMaterial());
+        this.atmosphereShaderProgram.setAtmosphere(this.scene.getAtmosphere(), SUN_POWER);
+        MeshRenderer.render(skyboxMesh, null);
     }
 
     @Override
     public void destroy() {
         super.destroy();
         this.atmosphereShaderProgram.destroy();
+        this.skyboxMesh.destroy();
     }
 }

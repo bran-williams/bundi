@@ -1,0 +1,31 @@
+<UI>
+    <Import res="cubes/ui/backdrop.xml" backdropOpacity="45%"/>
+
+    <Container tag="pause_menu" x="34%" y="24%" width="32%" height="52%" color="#14202b" opacity="90%"
+               autolayout="true" uselayoutsize="false">
+        <FlexLayout vertical="true" padding="20" componentpadding="14"/>
+
+        <Label text="Paused" height="64" color="#ffffff" alignment="center" valign="center" style="shadow">
+            <FontData font="Arial" size="48" style="bold"/>
+        </Label>
+        <Label tag="world_label" text="{{ worldName }}" height="26" color="#9fb3c8" alignment="center" valign="center">
+            <FontData font="Arial" size="20" style="plain"/>
+        </Label>
+
+        <Button tag="resume_button" height="56" color="#3f7d4f">
+            <Label text="Resume" height="56" color="#ffffff" alignment="center" valign="center">
+                <FontData font="Arial" size="26" style="bold"/>
+            </Label>
+        </Button>
+        <Button tag="save_button" height="56" color="#2f5d7c">
+            <Label tag="save_label" text="Save World" height="56" color="#ffffff" alignment="center" valign="center">
+                <FontData font="Arial" size="26" style="bold"/>
+            </Label>
+        </Button>
+        <Button tag="quit_button" height="56" color="#a8432f">
+            <Label text="Save and Quit to Title" height="56" color="#ffffff" alignment="center" valign="center">
+                <FontData font="Arial" size="26" style="bold"/>
+            </Label>
+        </Button>
+    </Container>
+</UI>

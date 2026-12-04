@@ -2,15 +2,15 @@ package com.branwilliams.bundi.engine.model;
 
 import com.branwilliams.bundi.engine.core.context.EngineContext;
 import com.branwilliams.bundi.engine.material.Material;
-import com.branwilliams.bundi.engine.material.MaterialElement;
-import com.branwilliams.bundi.engine.material.MaterialElementType;
-import com.branwilliams.bundi.engine.material.MaterialFormat;
+import com.branwilliams.bundi.engine.material.SurfaceInputs;
 import com.branwilliams.bundi.engine.mesh.Mesh;
 import com.branwilliams.bundi.engine.shader.dynamic.VertexElements;
+import com.branwilliams.bundi.engine.shader.modular.ShadingModels;
 import com.branwilliams.bundi.engine.shader.dynamic.VertexFormat;
 import com.branwilliams.bundi.engine.texture.Texture;
 import com.branwilliams.bundi.engine.texture.TextureData;
 import com.branwilliams.bundi.engine.texture.TextureLoader;
+import org.joml.Vector3f;
 import org.joml.Vector4f;
 import org.lwjgl.PointerBuffer;
 import org.lwjgl.assimp.*;
@@ -87,7 +87,7 @@ public class ModelLoader {
         for	(int i = 0;	i <	numMaterials; i++) {
             AIMaterial aiMaterial =	AIMaterial.create(aiMaterials.get(i));
             log.debug("Creating material " + i);
-            processMaterial(scene, aiMaterial, (materials[i] = new Material()), textureLocation);
+            materials[i] = processMaterial(scene, aiMaterial, textureLocation);
         }
 
         Map<Material, List<Mesh>> modelData = new HashMap<>();
@@ -108,95 +108,60 @@ public class ModelLoader {
         return new Model(modelData);
     }
 
-    private void processMaterial(AIScene scene, AIMaterial aiMaterial, Material material, String textureLocation) throws IOException {
+    /**
+     * Creates a Blinn-Phong material from the model's diffuse color/texture, specular color/texture and normal map.
+     * */
+    private Material processMaterial(AIScene scene, AIMaterial aiMaterial, String textureLocation) throws IOException {
         AIColor4D color = AIColor4D.create();
-        AIString path = AIString.calloc();
-        MaterialFormat materialFormat = new MaterialFormat();
+        Material.Builder material = Material.builder(ShadingModels.BLINN_PHONG);
 
-        int textureIndex = 0;
-
-        // Create diffuse texture
-        aiGetMaterialTexture(aiMaterial, aiTextureType_DIFFUSE,0, path, (IntBuffer) null, null, null, null, null,null);
-        String diffusePath = path.dataString();
-        if (diffusePath != null && diffusePath.length() > 0) {
+        String diffusePath = getTexturePath(aiMaterial, aiTextureType_DIFFUSE);
+        Texture diffuseTexture = diffusePath == null ? null
+                : createTexture(scene, aiMaterial, textureLocation, diffusePath);
+        if (diffuseTexture != null) {
             log.info("Material diffuse created from path " + diffusePath);
-
-            Texture diffuseTexture = createTexture(scene, aiMaterial, textureLocation, diffusePath);
-
-            material.setTexture(textureIndex, diffuseTexture);
-            materialFormat.addElement(MaterialElement.DIFFUSE, MaterialElementType.SAMPLER_2D, "diffuse");
-
-            textureIndex++;
-        } else {
-            log.info("No diffuse texture found. Trying to get the diffuse color vector!.");
-
-            int result = aiGetMaterialColor(aiMaterial,	AI_MATKEY_COLOR_DIFFUSE, aiTextureType_NONE, 0, color);
-            if (result == 0) {
-                Vector4f diffuse = new Vector4f(color.r(), color.g(), color.b(), color.a());
-                log.info("Diffuse vector: " + diffuse);
-
-                material.setProperty("diffuse", diffuse);
-                materialFormat.addElement(MaterialElement.DIFFUSE, MaterialElementType.VEC4, "diffuse");
-            }
+            material.texture(SurfaceInputs.BASE_COLOR, diffuseTexture);
+        } else if (aiGetMaterialColor(aiMaterial, AI_MATKEY_COLOR_DIFFUSE, aiTextureType_NONE, 0, color) == 0) {
+            Vector4f diffuse = new Vector4f(color.r(), color.g(), color.b(), color.a());
+            log.info("No diffuse texture found. Diffuse vector: " + diffuse);
+            material.constant(SurfaceInputs.BASE_COLOR, diffuse);
         }
 
-        path.free();
-        path = AIString.calloc();
-
-        // Create color texture
-        aiGetMaterialTexture(aiMaterial, aiTextureType_SPECULAR,0, path, (IntBuffer) null, null, null, null, null,null);
-        String specularPath = path.dataString();
-        if (specularPath != null && specularPath.length() > 0) {
-            log.info("Material specular created from path " + diffusePath);
-
-            Texture specularTexture = createTexture(scene, aiMaterial, textureLocation, diffusePath);
-
-            material.setTexture(textureIndex, specularTexture);
-            materialFormat.addElement(MaterialElement.SPECULAR, MaterialElementType.SAMPLER_2D, "specular");
-
-            textureIndex++;
-        } else {
-            log.info("No specular texture found. Trying to get the specular color vector!.");
-
-            int result = aiGetMaterialColor(aiMaterial, AI_MATKEY_COLOR_SPECULAR, aiTextureType_NONE, 0, color);
-            if (result == 0) {
-                Vector4f specular = new Vector4f(color.r(), color.g(), color.b(), color.a());
-                log.info("Specular vector: " + specular);
-
-                material.setProperty("specular", specular);
-                materialFormat.addElement(MaterialElement.SPECULAR, MaterialElementType.VEC4, "specular");
-            }
-
+        String specularPath = getTexturePath(aiMaterial, aiTextureType_SPECULAR);
+        Texture specularTexture = specularPath == null ? null
+                : createTexture(scene, aiMaterial, textureLocation, specularPath);
+        if (specularTexture != null) {
+            log.info("Material specular created from path " + specularPath);
+            material.texture(SurfaceInputs.SPECULAR, specularTexture);
+        } else if (aiGetMaterialColor(aiMaterial, AI_MATKEY_COLOR_SPECULAR, aiTextureType_NONE, 0, color) == 0) {
+            Vector3f specular = new Vector3f(color.r(), color.g(), color.b());
+            log.info("No specular texture found. Specular vector: " + specular);
+            material.constant(SurfaceInputs.SPECULAR, specular);
         }
 
-        path.free();
-        path = AIString.calloc();
-
-
-        // Create normal texture
-        aiGetMaterialTexture(aiMaterial, aiTextureType_NORMALS,0, path, (IntBuffer) null, null, null, null, null,null);
-        String normalPath = path.dataString();
-        if (normalPath != null && normalPath.length() > 0)	{
+        String normalPath = getTexturePath(aiMaterial, aiTextureType_NORMALS);
+        Texture normalTexture = normalPath == null ? null
+                : createTexture(scene, aiMaterial, textureLocation, normalPath);
+        if (normalTexture != null) {
             log.info("Material normal created from path " + normalPath);
-
-            Texture normal = createTexture(scene, aiMaterial, textureLocation, normalPath);
-
-            material.setTexture(textureIndex, normal);
-            materialFormat.addElement(MaterialElement.NORMAL, MaterialElementType.SAMPLER_2D, "normal");
-            textureIndex++;
-
-        } else {
-            log.info("No normal texture.");
+            material.texture(SurfaceInputs.NORMAL, normalTexture);
         }
-        path.free();
 
-//        Vector4f ambient = DEFAULT_COLOUR;
-//        int	result = aiGetMaterialColor(aiMaterial, AI_MATKEY_COLOR_AMBIENT, aiTextureType_NONE, 0, color);
-//        if (result == 0) {
-//            ambient	= new Vector4f(color.r(), color.g(), color.b(), color.a());
-//            log.info("Ambient: " + ambient);
-//        }
-        material.setMaterialFormat(materialFormat);
+        return material.build();
+    }
+
+    /**
+     * @return The path of the material's first texture of the given type, or null.
+     * */
+    private String getTexturePath(AIMaterial aiMaterial, int textureType) {
+        AIString path = AIString.calloc();
+        try {
+            aiGetMaterialTexture(aiMaterial, textureType, 0, path, (IntBuffer) null, null, null, null, null, null);
+            String texturePath = path.dataString();
+            return texturePath == null || texturePath.isEmpty() ? null : texturePath;
+        } finally {
+            path.free();
+        }
     }
 
     /**
@@ -253,7 +218,8 @@ public class ModelLoader {
         } else {
             log.debug("texture size is " + texture.mWidth() + ", " + texture.mHeight());
             buffer = MemoryUtil.memAlloc(texture.mWidth() * texture.mHeight() * 4);
-            AITexel.Buffer textureBuffer = texture.pcData(texture.mWidth() * texture.mHeight());
+            // LWJGL 3.4 sizes pcData from mWidth/mHeight itself; the explicit capacity argument is gone.
+            AITexel.Buffer textureBuffer = texture.pcData();
             for (AITexel texel : textureBuffer) {
                 buffer.put(texel.r());
                 buffer.put(texel.g());

@@ -13,20 +13,20 @@
             <FontData font="Roboto" size="50" style="bold"/>
         </Label>
 
-        <Button tag="resume_button" width="300" height="48" highlight="true" color="#aaaaaa">
-            <Label text="Resume" color="#444444" height="36" alignment="left">
+        <Button tag="resume_button" width="300" height="48" highlight="true" color="#aaaaaa" opacity="90">
+            <Label text="Resume" color="#ffffff" opacity="90" height="36" alignment="left">
                 <FontData font="Roboto" size="36" style="plain"/>
             </Label>
         </Button>
 
-        <Button tag="options_button" width="300" height="48" highlight="true" color="#aaaaaa">
-            <Label text="Options" color="#444444" height="36" alignment="left">
+        <Button tag="options_button" width="300" height="48" highlight="true" color="#aaaaaa" opacity="90">
+            <Label text="Options" color="#ffffff" opacity="90"  height="36" alignment="left">
                 <FontData font="Roboto" size="36" style="plain"/>
             </Label>
         </Button>
 
-        <Button tag="quit_button" width="300" height="48" highlight="true" color="#f44336">
-            <Label text="Quit to Main Menu" color="#ffffff" height="36" alignment="left">
+        <Button tag="quit_button" width="300" height="48" highlight="true" color="#f44336" opacity="90">
+            <Label text="Quit to Main Menu" color="#ffffff" opacity="90" height="36" alignment="left">
                 <FontData font="Roboto" size="36" style="plain"/>
             </Label>
         </Button>

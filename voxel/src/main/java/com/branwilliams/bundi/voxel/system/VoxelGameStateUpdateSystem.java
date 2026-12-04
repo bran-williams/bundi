@@ -5,13 +5,13 @@ import com.branwilliams.bundi.engine.core.window.Window;
 import com.branwilliams.bundi.engine.ecs.AbstractSystem;
 import com.branwilliams.bundi.engine.ecs.EntitySystemManager;
 import com.branwilliams.bundi.engine.ecs.matchers.ClassComponentMatcher;
-import com.branwilliams.bundi.voxel.scene.VoxelScene;
+import com.branwilliams.bundi.voxel.scene.VoxelPlayGameScene;
 
 public class VoxelGameStateUpdateSystem extends AbstractSystem {
 
-    private final VoxelScene scene;
+    private final VoxelPlayGameScene scene;
 
-    public VoxelGameStateUpdateSystem(VoxelScene scene) {
+    public VoxelGameStateUpdateSystem(VoxelPlayGameScene scene) {
         super(new ClassComponentMatcher());
         this.scene = scene;
     }

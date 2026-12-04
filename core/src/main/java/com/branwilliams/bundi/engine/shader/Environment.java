@@ -1,5 +1,10 @@
 package com.branwilliams.bundi.engine.shader;
 
+import org.joml.Vector3f;
+
+/**
+ * The lights, ambient light and fog surrounding a scene.
+ */
 public class Environment {
 
     private Fog fog;
@@ -9,6 +14,33 @@ public class Environment {
     private DirectionalLight[] directionalLights;
 
     private SpotLight[] spotLights;
+
+    /** Nullable: when unset, the ambient colors of the directional lights are used. */
+    private Vector3f ambient;
+
+    /**
+     * @return The ambient light applied once per surface. When none was set, this is the sum of the directional
+     * lights' deprecated ambient colors, so environments written for per-light ambient keep their brightness.
+     * */
+    @SuppressWarnings("deprecation")
+    public Vector3f getAmbient() {
+        if (ambient != null) {
+            return ambient;
+        }
+        Vector3f sum = new Vector3f();
+        if (hasDirectionalLights()) {
+            for (DirectionalLight light : directionalLights) {
+                if (light != null && light.getAmbient() != null) {
+                    sum.add(light.getAmbient());
+                }
+            }
+        }
+        return sum;
+    }
+
+    public void setAmbient(Vector3f ambient) {
+        this.ambient = ambient;
+    }
 
     public Environment(Fog fog, PointLight[] pointLights, DirectionalLight[] directionalLights, SpotLight[] spotLights) {
         this.fog = fog;

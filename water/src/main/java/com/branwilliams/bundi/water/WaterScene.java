@@ -1,5 +1,6 @@
 package com.branwilliams.bundi.water;
 
+import com.branwilliams.bundi.engine.util.Mathf;
 import com.branwilliams.bundi.engine.core.AbstractScene;
 import com.branwilliams.bundi.engine.core.Engine;
 import com.branwilliams.bundi.engine.core.window.KeyListener;
@@ -188,11 +189,11 @@ public class WaterScene extends AbstractScene {
             wireframe = !wireframe;
         }
         if (key == GLFW_KEY_E) {
-            water.getTransformable().getRotationAsEuler().x += 0.5F;
+            water.getTransformable().getRotation().rotateX(Mathf.toRadians(0.5F));
         }
 
         if (key == GLFW_KEY_Q) {
-            water.getTransformable().getRotationAsEuler().x -= 0.5F;
+            water.getTransformable().getRotation().rotateX(Mathf.toRadians(-0.5F));
         }
     }
 

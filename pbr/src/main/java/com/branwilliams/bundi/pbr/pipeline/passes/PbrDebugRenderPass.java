@@ -66,6 +66,13 @@ public class PbrDebugRenderPass extends RenderPass<PbrRenderContext> {
         String[] materials = scene.getMaterials();
         fontRenderer.drawString(String.format("material=%s (%d/%d)", materials[materialIndex], materialIndex + 1,
                 materials.length), 2, 2 + fontRenderer.getFontData().getFontHeight(), 0xFFFFFFFF);
+
+//        renderBuffersForDebug();
+
+        ShaderProgram.unbind();
+    }
+
+    private void renderBuffersForDebug() {
         PbrRenderPipeline renderPipeline =
                 (PbrRenderPipeline) ((AbstractRenderer<PbrRenderContext>) scene.getRenderer()).getRenderPipeline();
 
@@ -80,6 +87,6 @@ public class PbrDebugRenderPass extends RenderPass<PbrRenderContext> {
         dynamicVAO.drawRect(tinyWidth + 4, 2, tinyWidth * 2 + 6, tinyHeight + 2,
                 0, 0, 1, 1,
                 1, 1, 1, 1);
-        ShaderProgram.unbind();
     }
+
 }

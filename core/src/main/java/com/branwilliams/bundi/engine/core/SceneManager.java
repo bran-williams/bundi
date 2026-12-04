@@ -41,7 +41,14 @@ public class SceneManager implements Destructible {
      * */
     public boolean updateScene(Engine engine, Window window) {
         if (hasNext()) {
-            initSceneAndCache(engine, window, next);
+            Scene scene = next;
+            initSceneAndCache(engine, window, scene);
+
+            // Initialization failed and an error scene replaced the next scene. It has not been initialized yet, so
+            // leave it for the next update instead of playing it uninitialized.
+            if (next != scene) {
+                return hasCurrentScene();
+            }
 
             // When the scene is ready, pause the old one, set the new one, and play it!
             if (next.isReady()) {
@@ -80,6 +87,8 @@ public class SceneManager implements Destructible {
                 }
             } catch (Exception e) {
                 log.error("Unable to initialize scene " + scene.getName() + ":");
+                // Uncache the scene so it is initialized again if it is ever set as the next scene.
+                sceneCache.remove(scene.getName());
                 handleException(e);
             } finally {
                 profiler.end();

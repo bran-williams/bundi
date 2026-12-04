@@ -37,4 +37,12 @@ public interface VertexElement {
         return PASS_PREFIX + ShaderUtils.capitalizeFirstChar(getVariableName());
     }
 
+    /**
+     * @return True if this element is passed to the fragment shader without interpolation (GLSL {@code flat}), e.g.
+     * ids that must stay whole numbers across a triangle.
+     * */
+    default boolean isFlat() {
+        return false;
+    }
+
 }

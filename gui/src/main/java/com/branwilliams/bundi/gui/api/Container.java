@@ -5,6 +5,7 @@ import com.branwilliams.bundi.gui.api.layouts.PaddedLayout;
 
 import java.awt.*;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -41,12 +42,22 @@ public class Container extends Component {
         // Reset the tool tip, since we will be calculating the hover state of each component.
         this.tooltip = null;
 
+        // An overlay under the mouse (e.g. an expanded dropdown) takes the hover over whatever is beneath it.
+        int overlayIndex = hover ? findOverlayAt(toolbox.getMouseX(), toolbox.getMouseY()) : -1;
+
         // Iterate backwards through each component and update their hovered state along with running their update
         // function.
         for (int i = components.size() - 1; i >= 0; i--) {
             Component component = components.get(i);
+            // Hidden components are neither hovered nor updated.
+            if (!component.isVisible()) {
+                component.setHovered(false);
+                continue;
+            }
             // Set hover true if no other component has been set hovered = true and this component has the mouse over it.
-            if (hover && component.isPointInside(toolbox.getMouseX(), toolbox.getMouseY())) {
+            boolean underMouse = overlayIndex == -1 ? component.isPointInside(toolbox.getMouseX(), toolbox.getMouseY())
+                    : i == overlayIndex;
+            if (hover && underMouse) {
                 this.tooltip = component.getTooltip();
                 component.setHovered(true);
                 hover = false;
@@ -64,7 +75,7 @@ public class Container extends Component {
         // Update all component's mouse clicks.
         for (int i = components.size() - 1; i >= 0; i--) {
             Component component = components.get(i);
-            if (component.isActivated(type, data)) {
+            if (component.isVisible() && component.isActivated(type, data)) {
                 // Layer this component.
                 if (layering) {
                     components.remove(component);
@@ -83,9 +94,30 @@ public class Container extends Component {
         if (alwaysLayoutChildren) {
             this.layoutChildren();
         }
-        int[] size = this.layout.layout(this, components);
+
+        List<Component> visible = getVisibleComponents();
+
+        // Child containers are laid out before this layout positions them, so any which move or resize must lay out
+        // their own components again. Otherwise their components lag a frame behind.
+        int[][] areas = alwaysLayoutChildren ? new int[visible.size()][] : null;
+        if (areas != null) {
+            for (int i = 0; i < visible.size(); i++) {
+                areas[i] = visible.get(i).getArea();
+            }
+        }
+
+        int[] size = this.layout.layout(this, visible);
         if (useLayoutSize) {
             this.setSize(size[0], size[1]);
+        }
+
+        if (areas != null) {
+            for (int i = 0; i < visible.size(); i++) {
+                Component component = visible.get(i);
+                if (component instanceof Container && !Arrays.equals(areas[i], component.getArea())) {
+                    ((Container) component).layout();
+                }
+            }
         }
     }
 
@@ -94,7 +126,7 @@ public class Container extends Component {
      * */
     public void layoutChildren() {
         for (Component component : components) {
-            if (component instanceof Container) {
+            if (component instanceof Container && component.isVisible()) {
                 ((Container) component).layout();
             }
         }
@@ -160,7 +192,7 @@ public class Container extends Component {
 
         for (int i = components.size() - 1; i >= 0; i--) {
             Component component = components.get(i);
-            if (component.isPointInside(x, y)) {
+            if (component.isVisible() && component.isPointInside(x, y)) {
                 return true;
             }
         }
@@ -168,16 +200,46 @@ public class Container extends Component {
         return false;
     }
 
+    @Override
+    public boolean isOverlayAt(int x, int y) {
+        return findOverlayAt(x, y) != -1;
+    }
+
+    /**
+     * @return The index of the topmost visible child with an overlay at the given point, or -1 if there is none.
+     * */
+    private int findOverlayAt(int x, int y) {
+        for (int i = components.size() - 1; i >= 0; i--) {
+            Component component = components.get(i);
+            if (component.isVisible() && component.isOverlayAt(x, y)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
     public boolean isComponentInside(Component child) {
+        // Any overlap counts: a child partly inside is drawn (and clipped, if this container clips).
         int[] area = child.getArea();
-        return super.isPointInside(area[0], area[0])
-                || super.isPointInside(area[0], area[1])
-                || super.isPointInside(area[1], area[1])
-                || super.isPointInside(area[1], area[0]);
+        return area[0] < getX() + getWidth() && area[0] + area[2] > getX()
+                && area[1] < getY() + getHeight() && area[1] + area[3] > getY();
     }
 
     public List<Component> getComponents() {
         return components;
+    }
+
+    /**
+     * @return The components within this container which are visible. Hidden components take up no space in the layout.
+     * */
+    public List<Component> getVisibleComponents() {
+        List<Component> visible = new ArrayList<>(components.size());
+        for (Component component : components) {
+            if (component.isVisible()) {
+                visible.add(component);
+            }
+        }
+        return visible;
     }
 
     public boolean remove(Component component) {

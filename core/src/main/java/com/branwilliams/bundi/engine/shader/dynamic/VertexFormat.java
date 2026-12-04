@@ -27,6 +27,8 @@ public class VertexFormat <VertexElementType extends VertexElement> implements I
 
     public static final VertexFormat<VertexElements> POSITION_NORMAL = new VertexFormat<>(VertexElements.POSITION, VertexElements.NORMAL);
 
+    public static final VertexFormat<VertexElements> POSITION_NORMAL_COLOR = new VertexFormat<>(VertexElements.POSITION, VertexElements.NORMAL, VertexElements.COLOR);
+
     public static final VertexFormat<VertexElements> POSITION_UV_COLOR = new VertexFormat<>(VertexElements.POSITION, VertexElements.UV,
             VertexElements.COLOR);
 
@@ -71,7 +73,7 @@ public class VertexFormat <VertexElementType extends VertexElement> implements I
         this.vertexElements = vertexElements;
 
         elementSize = this.vertexElements.stream()
-                .mapToInt(e -> e.getSize())
+                .mapToInt(VertexElement::getSize)
                 .sum();
     }
 
@@ -165,5 +167,25 @@ public class VertexFormat <VertexElementType extends VertexElement> implements I
     @Override
     public Iterator<VertexElementType> iterator() {
         return vertexElements.iterator();
+    }
+
+    /**
+     * Vertex formats are equal when they have the same elements in the same order, so they can be used in cache keys.
+     * */
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof VertexFormat)) return false;
+        return vertexElements.equals(((VertexFormat<?>) o).vertexElements);
+    }
+
+    @Override
+    public int hashCode() {
+        return vertexElements.hashCode();
+    }
+
+    @Override
+    public String toString() {
+        return "VertexFormat" + vertexElements;
     }
 }

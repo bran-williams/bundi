@@ -1,0 +1,5 @@
+{
+  "diffuse": "pbr/textures/Grass005/Grass005_1K-PNG_Color.png",
+  "normal": "pbr/textures/Grass005/Grass005_1K-PNG_NormalGL.png",
+  "roughness": "pbr/textures/Grass005/Grass005_1K-PNG_Roughness.png"
+}

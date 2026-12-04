@@ -5,13 +5,11 @@ import com.branwilliams.bundi.engine.core.pipeline.InitializationException;
 import com.branwilliams.bundi.engine.core.pipeline.RenderPass;
 import com.branwilliams.bundi.engine.core.window.Window;
 import com.branwilliams.bundi.engine.mesh.MeshRenderer;
-import com.branwilliams.bundi.engine.shader.Camera;
-import com.branwilliams.bundi.engine.shader.FrameBufferObject;
 import com.branwilliams.bundi.engine.shader.ShaderInitializationException;
 import com.branwilliams.bundi.engine.shader.ShaderUniformException;
 import com.branwilliams.bundi.voxel.render.pipeline.VoxelRenderContext;
 import com.branwilliams.bundi.voxel.render.pipeline.shaders.SSAOShaderProgram;
-import com.branwilliams.bundi.voxel.scene.VoxelScene;
+import com.branwilliams.bundi.voxel.scene.VoxelPlayGameScene;
 
 import java.util.function.Supplier;
 
@@ -26,7 +24,7 @@ public class SSAORenderPass extends RenderPass<VoxelRenderContext> {
 
     private SSAOShaderProgram ssaoShaderProgram;
 
-    public SSAORenderPass(VoxelScene scene) {
+    public SSAORenderPass(VoxelPlayGameScene scene) {
         this.aoPower = () -> scene.getGameSettings().getAmbientOcclusionPower();
     }
 
@@ -55,8 +53,8 @@ public class SSAORenderPass extends RenderPass<VoxelRenderContext> {
         this.ssaoShaderProgram.setScreenSize(window.getWidth(), window.getHeight());
         this.ssaoShaderProgram.setSamples(renderContext.getSSAOKernel());
         this.ssaoShaderProgram.setPower(aoPower.get());
-        this.ssaoShaderProgram.setRadius(0.2F);
-        this.ssaoShaderProgram.setBias(0.03F);
+        this.ssaoShaderProgram.setRadius(0.25F);
+        this.ssaoShaderProgram.setBias(0.013F);
 
         renderContext.bindTexturesForSSAO();
         MeshRenderer.render(renderContext.getRenderPassMesh(), null);

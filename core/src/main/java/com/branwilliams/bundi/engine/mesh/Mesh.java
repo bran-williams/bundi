@@ -21,6 +21,8 @@ import org.lwjgl.system.MemoryUtil;
  * */
 public class Mesh implements Destructible {
 
+    public static final int DEFAULT_VBO_USAGE = GL_STATIC_DRAW;
+
     private final VertexArrayObject vao;
 
     // Vertices, colors, normals, etc are stored within vbos and those vbos are mapped to some id within the vao of this
@@ -55,15 +57,27 @@ public class Mesh implements Destructible {
      * Stores the provided list of integers as the indices for this mesh.
      * */
     public Mesh storeIndices(int[] indices) {
-        IntBuffer buffer = MemoryUtil.memAllocInt(indices.length);
-        buffer.put(indices).flip();
-        return storeIndices(buffer);
+        return storeIndices(indices, DEFAULT_VBO_USAGE);
     }
 
     /**
      * Stores the provided list of integers as the indices for this mesh.
      * */
+    public Mesh storeIndices(int[] indices, int usage) {
+        // Allocate at least one element: a zero-sized allocation may return a null buffer.
+        IntBuffer buffer = MemoryUtil.memAllocInt(Math.max(1, indices.length));
+        buffer.put(indices).flip();
+        return storeIndices(buffer, usage);
+    }
+
     public Mesh storeIndices(IntBuffer indices) {
+        return storeIndices(indices, DEFAULT_VBO_USAGE);
+    }
+
+    /**
+     * Stores the provided list of integers as the indices for this mesh.
+     * */
+    public Mesh storeIndices(IntBuffer indices, int usage) {
         this.indiceCount = indices.remaining();
         try {
             // Create the vbo if necessary.
@@ -72,7 +86,7 @@ public class Mesh implements Destructible {
             }
 
             ebo.bind();
-            ebo.storeBuffer(indices, GL_STATIC_DRAW);
+            ebo.storeBuffer(indices, usage);
             ebo.unbind();
         } finally {
             if (indices != null) {
@@ -87,18 +101,39 @@ public class Mesh implements Destructible {
      * provided is null.
      * */
     public VertexBufferObject storeAttribute(int attributeId, float[] vertices, int vertexSize) {
-        return storeAttribute(attributes.get(attributeId), attributeId, vertices, vertexSize);
+        return storeAttribute(attributeId, vertices, vertexSize, DEFAULT_VBO_USAGE);
+    }
+
+
+    /**
+     * Stores the provided vertices to the provided vertex buffer object. Will create a new vertex buffer object if the
+     * provided is null.
+     * */
+    public VertexBufferObject storeAttribute(int attributeId, float[] vertices, int vertexSize, int usage) {
+        return storeAttribute(attributes.get(attributeId), attributeId, vertices, vertexSize, usage);
     }
 
     /**
      * Stores the provided vertices to the provided vertex buffer object. Will create a new vertex buffer object if the
      * provided is null.
      * */
-    public VertexBufferObject storeAttribute(VertexBufferObject vbo, int attributeId, float[] vertices, int vertexSize) {
+    public VertexBufferObject storeAttribute(VertexBufferObject vbo, int attributeId, float[] vertices,
+                                             int vertexSize) {
+        return storeAttribute(vbo, attributeId, vertices, vertexSize, DEFAULT_VBO_USAGE);
+    }
+
+
+    /**
+     * Stores the provided vertices to the provided vertex buffer object. Will create a new vertex buffer object if the
+     * provided is null.
+     * */
+    public VertexBufferObject storeAttribute(VertexBufferObject vbo, int attributeId, float[] vertices, int vertexSize,
+                                             int usage) {
         // Create a float buffer with the vertices provided.
-        FloatBuffer buffer = MemoryUtil.memAllocFloat(vertices.length);
+        // Allocate at least one element: a zero-sized allocation may return a null buffer.
+        FloatBuffer buffer = MemoryUtil.memAllocFloat(Math.max(1, vertices.length));
         buffer.put(vertices).flip();
-        return storeAttribute(vbo, attributeId, buffer, vertexSize);
+        return storeAttribute(vbo, attributeId, buffer, vertexSize, usage);
     }
 
     /**
@@ -108,6 +143,16 @@ public class Mesh implements Destructible {
      * */
     public VertexBufferObject storeAttribute(VertexBufferObject vbo, int attributeId, FloatBuffer vertices,
                                              int vertexSize) {
+        return storeAttribute(vbo, attributeId, vertices, vertexSize, DEFAULT_VBO_USAGE);
+    }
+
+    /**
+     * Stores the provided vertices to the provided vertex buffer object. Will create a new vertex buffer object if the
+     * provided is null.
+     * This will free the float buffer provided.
+     * */
+    public VertexBufferObject storeAttribute(VertexBufferObject vbo, int attributeId, FloatBuffer vertices,
+                                             int vertexSize, int usage) {
         try {
             // Create the vbo if necessary and bind it to it's appropriate attribute id within the vao.
             if (vbo == null) {
@@ -116,7 +161,7 @@ public class Mesh implements Destructible {
                 this.attributes.put(attributeId, vbo);
             }
             vbo.bind();
-            vbo.storeBuffer(vertices, GL_STATIC_DRAW);
+            vbo.storeBuffer(vertices, usage);
             vbo.unbind();
         } finally {
             if (vertices != null) {
@@ -131,7 +176,8 @@ public class Mesh implements Destructible {
      * */
     public VertexBufferObject updateAttribute(int attributeId, float[] vertices, long offset) {
         // Create a float buffer with the vertices provided.
-        FloatBuffer buffer = MemoryUtil.memAllocFloat(vertices.length);
+        // Allocate at least one element: a zero-sized allocation may return a null buffer.
+        FloatBuffer buffer = MemoryUtil.memAllocFloat(Math.max(1, vertices.length));
         buffer.put(vertices).flip();
         return updateAttribute(attributeId, buffer, offset);
     }
@@ -160,6 +206,13 @@ public class Mesh implements Destructible {
      * Initializes the data in the VBO stored at the attribute id provided.
      * */
     public VertexBufferObject initializeAttribute(int attributeId, int vertexSize, long size) {
+        return initializeAttribute(attributeId, vertexSize, size, GL_STATIC_DRAW);
+    }
+
+    /**
+     * Initializes the data in the VBO stored at the attribute id provided.
+     * */
+    public VertexBufferObject initializeAttribute(int attributeId, int vertexSize, long size, int usage) {
         VertexBufferObject vbo = attributes.get(attributeId);
         if (vbo == null) {
             vbo = new VertexBufferObject();
@@ -168,7 +221,7 @@ public class Mesh implements Destructible {
         }
 
         vbo.bind();
-        vbo.storeBuffer(size, GL_STATIC_DRAW);
+        vbo.storeBuffer(size, usage);
         vbo.unbind();
 
         return vbo;

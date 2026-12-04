@@ -1,18 +1,18 @@
 <UI>
-    <Container tag="mainmenu" x="20%" y="15%" width="80%" height="85%" opacity="0">
+    <Container tag="mainmenu" x="1%" y="15%" width="80%" height="85%" opacity="0">
         <ListLayout padding="2" componentPadding="4"/>
 
         <Label tag="menu_title" text="Mine man" color="#ffffff" height="50" alignment="center">
             <FontData font="Roboto" size="48" style="bold"/>
         </Label>
 
-        <Button tag="play_button" width="300" height="48" highlight="true" color="#aaaaaa">
-            <Label text="Play" color="#444444" height="36" alignment="left">
+        <Button tag="play_button" width="300" height="48" highlight="true" opacity="90" color="#aaaaaa">
+            <Label text="Play" color="#ffffff" opacity="90"  height="36" alignment="left">
                 <FontData font="Roboto" size="36" style="plain"/>
             </Label>
         </Button>
-        <Button tag="quit_button" width="300" height="48" highlight="true" color="#f44336">
-            <Label text="Quit" color="#ffffff" height="36" alignment="left">
+        <Button tag="quit_button" width="300" height="48" highlight="true" opacity="90" color="#f44336">
+            <Label text="Quit" color="#ffffff"  opacity="90" height="36" alignment="left">
                 <FontData font="Roboto" size="36" style="plain"/>
             </Label>
         </Button>

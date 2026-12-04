@@ -82,7 +82,7 @@ public class Transformation implements Transformable {
 
     @Override
     public void setRotationFromEuler(float x, float y, float z) {
-        this.rotation.rotateXYZ(x, y, z);
+        this.rotation.rotationXYZ(x, y, z);
     }
 
     @Override

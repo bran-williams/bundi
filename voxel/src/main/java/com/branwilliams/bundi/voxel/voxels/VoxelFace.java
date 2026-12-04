@@ -1,6 +1,6 @@
 package com.branwilliams.bundi.voxel.voxels;
 
-import com.branwilliams.bundi.voxel.render.mesh.builder.ChunkMeshVertex;
+import com.branwilliams.bundi.voxel.render.mesh.ChunkMeshVertex;
 import org.joml.Vector2f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
@@ -35,40 +35,70 @@ public enum VoxelFace {
                                        float maxX, float maxY, float maxZ, int light) {
         switch (face) {
             case FRONT:
-                v0.vertex = new Vector4f(minX, minY, maxZ, light);
-                v1.vertex = new Vector4f(maxX, minY, maxZ, light);
-                v2.vertex = new Vector4f(maxX, maxY, maxZ, light);
-                v3.vertex = new Vector4f(minX, maxY, maxZ, light);
+                v0.smoothLightingModifiers.set(1, 1, 1);
+                v1.smoothLightingModifiers.set(-1, 1, 1);
+                v2.smoothLightingModifiers.set(1, -1, 1);
+                v3.smoothLightingModifiers.set(-1, -1, 1);
+
+                v0.vertex.set(minX, minY, maxZ, light);
+                v1.vertex.set(maxX, minY, maxZ, light);
+                v2.vertex.set(maxX, maxY, maxZ, light);
+                v3.vertex.set(minX, maxY, maxZ, light);
                 break;
             case BACK:
-                v0.vertex = new Vector4f(maxX, minY, minZ, light);
-                v1.vertex = new Vector4f(minX, minY, minZ, light);
-                v2.vertex = new Vector4f(minX, maxY, minZ, light);
-                v3.vertex = new Vector4f(maxX, maxY, minZ, light);
+                v0.smoothLightingModifiers.set(-1, 1, -1);
+                v1.smoothLightingModifiers.set(1, 1, -1);
+                v2.smoothLightingModifiers.set(1, -1, -1);
+                v3.smoothLightingModifiers.set(-1, -1, -1);
+
+                v0.vertex.set(maxX, minY, minZ, light);
+                v1.vertex.set(minX, minY, minZ, light);
+                v2.vertex.set(minX, maxY, minZ, light);
+                v3.vertex.set(maxX, maxY, minZ, light);
                 break;
             case TOP:
-                v0.vertex = new Vector4f(minX, maxY, maxZ, light);
-                v1.vertex = new Vector4f(maxX, maxY, maxZ, light);
-                v2.vertex = new Vector4f(maxX, maxY, minZ, light);
-                v3.vertex = new Vector4f(minX, maxY, minZ, light);
+                v0.smoothLightingModifiers.set(-1, 1, 1);
+                v1.smoothLightingModifiers.set(1, 1, 1);
+                v2.smoothLightingModifiers.set(1, 1, -1);
+                v3.smoothLightingModifiers.set(-1, 1, -1);
+
+                v0.vertex.set(minX, maxY, maxZ, light);
+                v1.vertex.set(maxX, maxY, maxZ, light);
+                v2.vertex.set(maxX, maxY, minZ, light);
+                v3.vertex.set(minX, maxY, minZ, light);
                 break;
             case BOTTOM:
-                v0.vertex = new Vector4f(minX, minY, minZ, light);
-                v1.vertex = new Vector4f(maxX, minY, minZ, light);
-                v2.vertex = new Vector4f(maxX, minY, maxZ, light);
-                v3.vertex = new Vector4f(minX, minY, maxZ, light);
+                v0.smoothLightingModifiers.set(-1, -1, 1);
+                v1.smoothLightingModifiers.set(1, -1, 1);
+                v2.smoothLightingModifiers.set(1, -1, -1);
+                v3.smoothLightingModifiers.set(-1, -1, -1);
+
+                v0.vertex.set(minX, minY, minZ, light);
+                v1.vertex.set(maxX, minY, minZ, light);
+                v2.vertex.set(maxX, minY, maxZ, light);
+                v3.vertex.set(minX, minY, maxZ, light);
                 break;
             case RIGHT:
-                v0.vertex = new Vector4f(maxX, minY, maxZ, light);
-                v1.vertex = new Vector4f(maxX, minY, minZ, light);
-                v2.vertex = new Vector4f(maxX, maxY, minZ, light);
-                v3.vertex = new Vector4f(maxX, maxY, maxZ, light);
+                v0.smoothLightingModifiers.set(1, 1, -1);
+                v1.smoothLightingModifiers.set(1, 1, 1);
+                v2.smoothLightingModifiers.set(1, -1, 1);
+                v3.smoothLightingModifiers.set(1, -1, -1);
+
+                v0.vertex.set(maxX, minY, maxZ, light);
+                v1.vertex.set(maxX, minY, minZ, light);
+                v2.vertex.set(maxX, maxY, minZ, light);
+                v3.vertex.set(maxX, maxY, maxZ, light);
                 break;
             case LEFT:
-                v0.vertex = new Vector4f(minX, minY, minZ, light);
-                v1.vertex = new Vector4f(minX, minY, maxZ, light);
-                v2.vertex = new Vector4f(minX, maxY, maxZ, light);
-                v3.vertex = new Vector4f(minX, maxY, minZ, light);
+                v0.smoothLightingModifiers.set(-1, 1, 1);
+                v1.smoothLightingModifiers.set(-1, 1, -1);
+                v2.smoothLightingModifiers.set(-1, -1, -1);
+                v3.smoothLightingModifiers.set(-1, -1, 1);
+
+                v0.vertex.set(minX, minY, minZ, light);
+                v1.vertex.set(minX, minY, maxZ, light);
+                v2.vertex.set(minX, maxY, maxZ, light);
+                v3.vertex.set(minX, maxY, minZ, light);
                 break;
         }
     }

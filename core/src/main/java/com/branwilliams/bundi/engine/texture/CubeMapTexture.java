@@ -4,6 +4,7 @@ import static org.lwjgl.opengl.GL11.*;
 import static org.lwjgl.opengl.GL11.GL_UNSIGNED_BYTE;
 import static org.lwjgl.opengl.GL12.*;
 import static org.lwjgl.opengl.GL13.*;
+import static org.lwjgl.opengl.GL21.GL_SRGB8_ALPHA8;
 
 /**
  * Created by Brandon Williams on 1/4/2018.
@@ -11,10 +12,18 @@ import static org.lwjgl.opengl.GL13.*;
 public class CubeMapTexture extends Texture {
 
     public CubeMapTexture(int width, int height, TextureData... textureData) {
-        this(width, height, null, textureData);
+        this(width, height, false, null, textureData);
     }
 
     public CubeMapTexture(int width, int height, CubeMapPosition[] positions, TextureData... textureData) {
+        this(width, height, false, positions, textureData);
+    }
+
+    /**
+     * @param srgb True to store the faces as sRGB, so sampling returns linear color.
+     * */
+    public CubeMapTexture(int width, int height, boolean srgb, CubeMapPosition[] positions,
+                          TextureData... textureData) {
         super(GL_TEXTURE_CUBE_MAP);
 
         if (textureData == null) {
@@ -28,8 +37,10 @@ public class CubeMapTexture extends Texture {
         //glActiveTexture(GL_TEXTURE0);
         bind();
 
+        int internalFormat = srgb ? GL_SRGB8_ALPHA8 : GL_RGBA8;
+        setInternalFormat(internalFormat);
         for (int i = 0; i < textureData.length; i++) {
-            glTexImage2D(positions[i].glTarget, 0, GL_RGBA8, width, height, 0, textureData[i].getFormat(),
+            glTexImage2D(positions[i].glTarget, 0, internalFormat, width, height, 0, textureData[i].getFormat(),
                     GL_UNSIGNED_BYTE, textureData[i].getData());
         }
         glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_LINEAR);

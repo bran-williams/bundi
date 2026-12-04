@@ -28,8 +28,12 @@ public class GridLayoutFactory implements UIElementFactory<GridLayout> {
 
         boolean forcedSize = XmlUtils.getAttributeBoolean(attributes, "forcedsize", true);
 
+        // Uniform grids divide the container into equally sized cells.
+        boolean uniform = XmlUtils.getAttributeBoolean(attributes, "uniform", false);
+
         GridLayout gridLayout = new GridLayout(rows, columns, verticalPadding, horizontalPadding, componentPadding,
                 forcedSize);
+        gridLayout.setUniform(uniform);
         return gridLayout;
     }
 

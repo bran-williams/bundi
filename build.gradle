@@ -1,59 +1,109 @@
-import org.gradle.internal.os.OperatingSystem
+plugins {
+    id 'base'
+}
+
+// LWJGL ships its natives as classified artifacts, so the host platform decides which to pull in.
+// Derived from system properties rather than Gradle's internal OperatingSystem class.
+static String resolveLwjglNatives() {
+    def osName = System.getProperty("os.name")
+    def osArch = System.getProperty("os.arch")
+
+    if (osName.startsWith("Windows")) {
+        if (osArch.startsWith("aarch64")) return "natives-windows-arm64"
+        return osArch.contains("64") ? "natives-windows" : "natives-windows-x86"
+    }
+    if (osName.startsWith("Mac") || osName.startsWith("Darwin")) {
+        return osArch.startsWith("aarch64") ? "natives-macos-arm64" : "natives-macos"
+    }
+    if (osName.startsWith("FreeBSD")) {
+        return "natives-freebsd"
+    }
+    // Linux and anything else glibc-ish.
+    if (osArch.startsWith("arm") || osArch.startsWith("aarch64")) {
+        return "natives-linux-${osArch.contains("64") || osArch.startsWith("armv8") ? "arm64" : "arm32"}"
+    }
+    if (osArch.startsWith("ppc")) return "natives-linux-ppc64le"
+    if (osArch.startsWith("riscv")) return "natives-linux-riscv64"
+    return "natives-linux"
+}
+
+def lwjglNatives = resolveLwjglNatives()
+
+def runtimeJvmArgs = [
+        // LWJGL and GLFW load native libraries; without this JDK 25 prints a restricted-method
+        // warning on every launch, and a future JDK will refuse the call outright.
+        '--enable-native-access=ALL-UNNAMED',
+        // Pick LWJGL's panama/FFM memory backend. The default still routes through
+        // sun.misc.Unsafe, which is terminally deprecated on JDK 25 and goes away after that.
+        '-Dorg.lwjgl.system.memoryBackend=ffm',
+]
+
+// Resolved in the root script's own scope on purpose. Reading `libs` from inside the subprojects
+// block relies on implicit parent-project property lookup, which errors in Gradle 10.
+def catalog = libs
+def javaVersion = libs.versions.java.get()
+
+// Demo scenes resolve assets relative to this shared directory.
+def runDir = rootProject.file('run')
 
 allprojects {
-    apply plugin: 'java'
-    sourceCompatibility = 1.8
-
-    group 'com.branwilliams.bundi'
-    version '1.0-SNAPSHOT'
-
-    project.ext.lwjglVersion = "3.2.3"
-    project.ext.jomlVersion = "1.9.19"
-
-    switch (OperatingSystem.current()) {
-        case OperatingSystem.LINUX:
-            def osArch = System.getProperty("os.arch")
-            project.ext.lwjglNatives = osArch.startsWith("arm") || osArch.startsWith("aarch64")
-                    ? "natives-linux-${osArch.contains("64") || osArch.startsWith("armv8") ? "arm64" : "arm32"}"
-                    : "natives-linux"
-            break
-        case OperatingSystem.MAC_OS:
-            project.ext.lwjglNatives = "natives-macos"
-            break
-        case OperatingSystem.WINDOWS:
-            project.ext.lwjglNatives = System.getProperty("os.arch").contains("64") ? "natives-windows" : "natives-windows-x86"
-            break
-    }
+    group = 'com.branwilliams.bundi'
+    version = '1.0-SNAPSHOT'
 }
 
 subprojects {
-    repositories {
-        mavenCentral()
+    // java-library so modules can re-export the engine API to their own consumers.
+    apply plugin: 'java-library'
+
+    java {
+        toolchain {
+            languageVersion = JavaLanguageVersion.of(javaVersion)
+        }
     }
 
     dependencies {
-        testCompile group: 'junit', name: 'junit', version: '4.12'
-        implementation platform("org.lwjgl:lwjgl-bom:$lwjglVersion")
+        api platform(catalog.lwjgl.bom)
+        api catalog.lwjgl.core
+        api catalog.lwjgl.assimp
+        api catalog.lwjgl.glfw
+        api catalog.lwjgl.openal
+        api catalog.lwjgl.opengl
+        api catalog.lwjgl.stb
+        api catalog.joml
+        api catalog.joml.primitives
+        api catalog.guava
+        api catalog.gson
+        api catalog.slf4j.api
+        api catalog.annotations
 
-        implementation "org.lwjgl:lwjgl"
-        implementation "org.lwjgl:lwjgl-assimp"
-        implementation "org.lwjgl:lwjgl-glfw"
-        implementation "org.lwjgl:lwjgl-openal"
-        implementation "org.lwjgl:lwjgl-opengl"
-        implementation "org.lwjgl:lwjgl-stb"
+        implementation catalog.reflections
+        runtimeOnly catalog.slf4j.simple
+
+        // Versions come from the LWJGL BOM above, hence the empty version coordinate.
         runtimeOnly "org.lwjgl:lwjgl::$lwjglNatives"
         runtimeOnly "org.lwjgl:lwjgl-assimp::$lwjglNatives"
         runtimeOnly "org.lwjgl:lwjgl-glfw::$lwjglNatives"
         runtimeOnly "org.lwjgl:lwjgl-openal::$lwjglNatives"
         runtimeOnly "org.lwjgl:lwjgl-opengl::$lwjglNatives"
         runtimeOnly "org.lwjgl:lwjgl-stb::$lwjglNatives"
-        implementation "org.joml:joml:${jomlVersion}"
 
-        compile 'com.google.code.gson:gson:2.8.2'
-        compile 'org.reflections:reflections:0.9.11'
-        compile 'org.slf4j:slf4j-api:1.7.15'
-        compile 'org.slf4j:slf4j-simple:1.7.15'
-        compile 'org.jetbrains:annotations:17.0.0'
+        testImplementation platform(catalog.junit.bom)
+        testImplementation catalog.junit.jupiter
+        testRuntimeOnly catalog.junit.platform.launcher
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+        options.compilerArgs << '-Xlint:deprecation' << '-Xlint:unchecked'
+    }
+
+    tasks.withType(Test).configureEach {
+        useJUnitPlatform()
+        jvmArgs runtimeJvmArgs
+    }
+
+    tasks.withType(JavaExec).configureEach {
+        jvmArgs runtimeJvmArgs
+        workingDir = runDir
     }
 }
-

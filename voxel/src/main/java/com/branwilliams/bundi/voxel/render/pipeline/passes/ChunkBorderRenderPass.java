@@ -11,7 +11,7 @@ import com.branwilliams.bundi.engine.shader.dynamic.DynamicShaderProgram;
 import com.branwilliams.bundi.engine.shader.dynamic.DynamicVAO;
 import com.branwilliams.bundi.engine.shader.dynamic.VertexFormat;
 import com.branwilliams.bundi.voxel.components.PlayerState;
-import com.branwilliams.bundi.voxel.scene.VoxelScene;
+import com.branwilliams.bundi.voxel.scene.VoxelPlayGameScene;
 import com.branwilliams.bundi.voxel.render.pipeline.VoxelRenderContext;
 import com.branwilliams.bundi.voxel.util.RenderUtils;
 import com.branwilliams.bundi.voxel.world.chunk.VoxelChunk;
@@ -20,7 +20,7 @@ import static org.lwjgl.opengl.GL11.GL_LINES;
 
 public class ChunkBorderRenderPass extends RenderPass<VoxelRenderContext> {
 
-    private final VoxelScene scene;
+    private final VoxelPlayGameScene scene;
 
     private IComponentMatcher playerMatcher;
 
@@ -28,7 +28,7 @@ public class ChunkBorderRenderPass extends RenderPass<VoxelRenderContext> {
 
     private DynamicVAO dynamicVAO;
 
-    public ChunkBorderRenderPass(VoxelScene scene) {
+    public ChunkBorderRenderPass(VoxelPlayGameScene scene) {
         this.scene = scene;
         this.playerMatcher = scene.getEs().matcher(Transformable.class, PlayerState.class);
     }

@@ -19,6 +19,34 @@ import com.branwilliams.bundi.gui.api.render.RenderManager;
  */
 public class BasicRenderer extends RenderManager {
 
+    private final int[] viewport = new int[4];
+
+    /**
+     * Clips with the scissor test. UI coordinates run down from the window's top left in window units; the scissor
+     * box runs up from the bottom left in framebuffer pixels, which differ on high-DPI displays.
+     * */
+    @Override
+    protected boolean applyClip(int[] area) {
+        if (area == null) {
+            org.lwjgl.opengl.GL11.glDisable(org.lwjgl.opengl.GL11.GL_SCISSOR_TEST);
+            return true;
+        }
+        int width = toolbox.getWidth();
+        int height = toolbox.getHeight();
+        if (width <= 0 || height <= 0) {
+            return false;
+        }
+        org.lwjgl.opengl.GL11.glGetIntegerv(org.lwjgl.opengl.GL11.GL_VIEWPORT, viewport);
+        float scaleX = viewport[2] / (float) width;
+        float scaleY = viewport[3] / (float) height;
+        int x = Math.round(area[0] * scaleX);
+        int y = Math.round((height - (area[1] + area[3])) * scaleY);
+        org.lwjgl.opengl.GL11.glEnable(org.lwjgl.opengl.GL11.GL_SCISSOR_TEST);
+        org.lwjgl.opengl.GL11.glScissor(viewport[0] + x, viewport[1] + y, Math.max(0, Math.round(area[2] * scaleX)),
+                Math.max(0, Math.round(area[3] * scaleY)));
+        return true;
+    }
+
     private final FontRenderer fontRenderer = new BasicFontRenderer();
     
     private final ImageRenderer imageRenderer;

@@ -9,10 +9,13 @@ import com.branwilliams.bundi.engine.ecs.matchers.ClassComponentMatcher;
 import com.branwilliams.bundi.engine.shader.Transformable;
 import com.branwilliams.bundi.voxel.components.MovementComponent;
 import com.branwilliams.bundi.voxel.math.AABB;
-import com.branwilliams.bundi.voxel.scene.VoxelScene;
+import com.branwilliams.bundi.voxel.scene.VoxelPlayGameScene;
 import com.branwilliams.bundi.voxel.components.PlayerState;
 import com.branwilliams.bundi.voxel.system.world.PhysicsSystem;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.List;
 
@@ -22,9 +25,11 @@ import java.util.List;
  */
 public class PlayerCollisionSystem extends AbstractSystem {
 
-    private final VoxelScene scene;
+    private Logger log = LoggerFactory.getLogger(getClass());
 
-    public PlayerCollisionSystem(VoxelScene scene) {
+    private final VoxelPlayGameScene scene;
+
+    public PlayerCollisionSystem(VoxelPlayGameScene scene) {
         super(new ClassComponentMatcher(Transformable.class, MovementComponent.class, PlayerState.class));
         this.scene = scene;
         this.scene.getEventManager().subscribe(PhysicsSystem.EntityMoveEvent.class, this::onEntityMove);
@@ -60,7 +65,7 @@ public class PlayerCollisionSystem extends AbstractSystem {
             AABB playerAABB = playerState.getBoundingBox();
 
             List<AABB> voxels = scene.getVoxelWorld().getVoxelsWithinAABB(playerAABB.expand(event.getMovement()),
-                    (v) -> !v.isAir());
+                    (v) -> !v.isAir() && v.isCollideable());
 
             Vector3f collidedMovement = event.getMovement();
             Vector3f originalMovement = new Vector3f(event.getMovement());
@@ -76,7 +81,6 @@ public class PlayerCollisionSystem extends AbstractSystem {
 
             // player touches the ground!
             if (collidedMovement.y < 0 && hasCollidedWithGround && !playerState.isOnGround()) {
-//                System.out.println("Player touches the ground! originalY=" + originalMovement.y  + ", collidedY=" + collidedMovement.y);
                 collidedMovement.y = 0F;
                 playerState.setOnGround(true);
                 movementComponent.getVelocity().y = 0;
@@ -110,4 +114,70 @@ public class PlayerCollisionSystem extends AbstractSystem {
             }
         }
     }
+
+    // Stolen step logic from Minecraft!
+
+//    protected Vec3d adjustMovementForSneaking(Vec3d movement, MovementType type) {
+//        if (!this.abilities.flying && (type == MovementType.SELF || type == MovementType.PLAYER) && this.clipAtLedge() && this.method_30263()) {
+//            double d = movement.x;
+//            double e = movement.z;
+//            double f = 0.05;
+//            while (d != 0.0 && this.world.isSpaceEmpty(this, this.getBoundingBox().offset(d, -this.stepHeight, 0.0))) {
+//                if (d < 0.05 && d >= -0.05) {
+//                    d = 0.0;
+//                    continue;
+//                }
+//                if (d > 0.0) {
+//                    d -= 0.05;
+//                    continue;
+//                }
+//                d += 0.05;
+//            }
+//            while (e != 0.0 && this.world.isSpaceEmpty(this, this.getBoundingBox().offset(0.0, -this.stepHeight, e))) {
+//                if (e < 0.05 && e >= -0.05) {
+//                    e = 0.0;
+//                    continue;
+//                }
+//                if (e > 0.0) {
+//                    e -= 0.05;
+//                    continue;
+//                }
+//                e += 0.05;
+//            }
+//            while (d != 0.0 && e != 0.0 && this.world.isSpaceEmpty(this, this.getBoundingBox().offset(d, -this.stepHeight, e))) {
+//                d = d < 0.05 && d >= -0.05 ? 0.0 : (d > 0.0 ? (d -= 0.05) : (d += 0.05));
+//                if (e < 0.05 && e >= -0.05) {
+//                    e = 0.0;
+//                    continue;
+//                }
+//                if (e > 0.0) {
+//                    e -= 0.05;
+//                    continue;
+//                }
+//                e += 0.05;
+//            }
+//            movement = new Vec3d(d, movement.y, e);
+//        }
+//        return movement;
+//    }
+//
+//    default public boolean isSpaceEmpty(@Nullable Entity entity, Box box) {
+//        for (VoxelShape voxelShape : this.getBlockCollisions(entity, box)) {
+//            if (voxelShape.isEmpty()) continue;
+//            return false;
+//        }
+//        if (!this.getEntityCollisions(entity, box).isEmpty()) {
+//            return false;
+//        }
+//        if (entity != null) {
+//            VoxelShape voxelShape2 = this.getWorldBorderCollisions(entity, box);
+//            return voxelShape2 == null || !VoxelShapes.matchesAnywhere(voxelShape2, VoxelShapes.cuboid(box), BooleanBiFunction.AND);
+//        }
+//        return true;
+//    }
+//
+//
+//    private boolean method_30263() {
+//        return this.onGround || this.fallDistance < this.stepHeight && !this.world.isSpaceEmpty(this, this.getBoundingBox().offset(0.0, this.fallDistance - this.stepHeight, 0.0));
+//    }
 }

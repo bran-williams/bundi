@@ -23,7 +23,7 @@ public class TextField extends Component {
 
     private String text, defaultText;
 
-    private int pointer = 0, maxLength = 50;
+    private int pointer = 0, maxLength = 256;
 
     // This index is stored separately from the pointer to ensure
     private int renderIndex = 0;
@@ -34,7 +34,30 @@ public class TextField extends Component {
 
     private boolean typing = false;
 
+    private Style style = Style.BOX;
+
     private Consumer<TextField> onSubmit;
+
+    private Consumer<TextField> onTextChange;
+
+    /**
+     * How a text field is drawn.
+     * */
+    public enum Style {
+        /** A filled box. */
+        BOX,
+        /** Only a line under the text. */
+        LINED;
+
+        public static Style fromOrDefault(String text, Style defaultValue) {
+            for (Style style : values()) {
+                if (style.name().equalsIgnoreCase(text)) {
+                    return style;
+                }
+            }
+            return defaultValue;
+        }
+    }
 
     public TextField(String tag, String text) {
         this(tag, text, text);
@@ -49,6 +72,9 @@ public class TextField extends Component {
                 event -> {
             if (event.mouseClickAction == ClickEvent.MouseClickAction.MOUSE_RELEASE) {
                 typing = isHovered() && isPointInside(event.x, event.y) && event.buttonId == 0;
+                if (typing) {
+                    calculatePointerForMouseClick(event);
+                }
             } else {
                 typing = false;
             }
@@ -59,7 +85,7 @@ public class TextField extends Component {
         this.addListener(CharTypedEvent.class, (CharacterTypedActionListener) charTypedEvent -> {
             if (typing) {
                 if (validCharacters.contains(charTypedEvent.character))
-                    this.append(charTypedEvent.character);
+                    this.edit(() -> this.append(charTypedEvent.character));
                 return true;
             }
 
@@ -69,11 +95,33 @@ public class TextField extends Component {
         this.addListener(KeystrokeEvent.class, (KeystrokeEvent.KeystrokeActionListener) this::keystrokeAction);
     }
 
+    private void calculatePointerForMouseClick(ClickEvent event) {
+        int charIndexForSelection = -1;
+        int currentX = getX();
+        char[] renderedText = font.trim(getText().substring(renderIndex), this.getWidth()).toCharArray();
+        for (int i = 0; i < renderedText.length; i++) {
+            int width = font.getCharacterBounds(renderedText[i]).width;
+            if (event.x > currentX && event.x < currentX + width) {
+                charIndexForSelection = i;
+            }
+            currentX += width;
+        }
+
+        if (event.x > currentX) {
+            charIndexForSelection = renderedText.length;
+        }
+
+        if (charIndexForSelection != -1) {
+            pointer = renderIndex + charIndexForSelection;
+            keepSafe();
+        }
+    }
+
     private boolean keystrokeAction(KeystrokeEvent event) {
         if (typing && event.keystrokeAction != KeystrokeEvent.KeystrokeAction.KEY_RELEASE) {
             switch (event.keystroke.key) {
                 case GLFW_KEY_BACKSPACE:
-                    backSpace();
+                    edit(this::backSpace);
                     break;
                 case GLFW_KEY_HOME:
                     move(0);
@@ -88,12 +136,12 @@ public class TextField extends Component {
                     move(this.text.length());
                     break;
                 case GLFW_KEY_DELETE:
-                    forwardSpace();
+                    edit(this::forwardSpace);
                     break;
                 case GLFW_KEY_V:
                     if (toolbox.getWindow().isKeyPressed(GLFW_KEY_LEFT_CONTROL)
                             || toolbox.getWindow().isKeyPressed(GLFW_KEY_RIGHT_CONTROL))
-                        this.append(toolbox.getClipboard());
+                        edit(() -> this.append(toolbox.getClipboard()));
                     break;
                 case GLFW_KEY_ENTER:
                     if (onSubmit != null) {
@@ -106,6 +154,17 @@ public class TextField extends Component {
             return true;
         }
         return false;
+    }
+
+    /**
+     * Performs an edit made by the user, notifying the text change listener if the text changed.
+     * */
+    private void edit(Runnable edit) {
+        String oldText = this.text;
+        edit.run();
+        if (onTextChange != null && !oldText.equals(this.text)) {
+            onTextChange.accept(this);
+        }
     }
 
     /**
@@ -269,6 +328,24 @@ public class TextField extends Component {
         return typing;
     }
 
+    /**
+     * Focuses this text field so typing goes into it, e.g. to select it by default. Clicking elsewhere unfocuses it.
+     * */
+    public void setTyping(boolean typing) {
+        this.typing = typing;
+        if (typing) {
+            move(text.length());
+        }
+    }
+
+    public Style getStyle() {
+        return style;
+    }
+
+    public void setStyle(Style style) {
+        this.style = style;
+    }
+
     public String getValidCharacters() {
         return validCharacters;
     }
@@ -291,5 +368,12 @@ public class TextField extends Component {
 
     public void setOnSubmit(Consumer<TextField> onSubmit) {
         this.onSubmit = onSubmit;
+    }
+
+    /**
+     * Invokes the given function whenever the user changes this text field's text.
+     * */
+    public void onTextChange(Consumer<TextField> onTextChange) {
+        this.onTextChange = onTextChange;
     }
 }

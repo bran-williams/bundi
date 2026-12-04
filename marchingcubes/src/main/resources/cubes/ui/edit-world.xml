@@ -1,0 +1,56 @@
+<UI>
+    <Import res="cubes/ui/backdrop.xml" backdropOpacity="0%"/>
+
+    <Container tag="edit_panel" x="22%" y="10%" width="56%" height="80%" color="#14202b" opacity="92%"
+               autolayout="true" uselayoutsize="false">
+        <FlexLayout vertical="true" padding="20" componentpadding="10"/>
+
+        <Label text="Edit World" height="56" color="#ffffff" alignment="center" valign="center" style="shadow">
+            <FontData font="Arial" size="40" style="bold"/>
+        </Label>
+
+        <Label text="World name" height="28" color="#9fb3c8" valign="bottom">
+            <FontData font="Arial" size="20" style="bold"/>
+        </Label>
+        <TextField tag="name_field" height="40" text="{{ name }}" defaulttext="World name" maxlength="48"
+                   focused="true">
+            <FontData font="Arial" size="22" style="plain"/>
+        </TextField>
+
+        <Label text="Details" height="32" color="#9fb3c8" valign="bottom">
+            <FontData font="Arial" size="20" style="bold"/>
+        </Label>
+        <FOR list="details" var="detail">
+            <Label text="{{ detail }}" height="24" color="#d0dbe6">
+                <FontData font="Arial" size="18" style="plain"/>
+            </Label>
+        </FOR>
+
+        <Label text="World settings" height="32" color="#9fb3c8" valign="bottom">
+            <FontData font="Arial" size="20" style="bold"/>
+        </Label>
+        <Label text="More world settings will appear here." height="24" color="#6f8296">
+            <FontData font="Arial" size="18" style="plain"/>
+        </Label>
+
+        <Container weight="1" opacity="0%" uselayoutsize="false"/>
+
+        <Label tag="status_label" text="{{ status }}" height="24" color="#ffb4a2" alignment="center" valign="center">
+            <FontData font="Arial" size="18" style="plain"/>
+        </Label>
+
+        <Container tag="edit_actions" height="52" opacity="0%" autolayout="true" uselayoutsize="false">
+            <FlexLayout vertical="false" componentpadding="10"/>
+            <Button tag="save_button" weight="1" color="#3f7d4f">
+                <Label text="Save" height="52" color="#ffffff" alignment="center" valign="center">
+                    <FontData font="Arial" size="22" style="bold"/>
+                </Label>
+            </Button>
+            <Button tag="cancel_button" weight="1" color="#4b5d6e">
+                <Label text="Cancel" height="52" color="#ffffff" alignment="center" valign="center">
+                    <FontData font="Arial" size="22" style="bold"/>
+                </Label>
+            </Button>
+        </Container>
+    </Container>
+</UI>

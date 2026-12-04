@@ -9,7 +9,8 @@ import com.branwilliams.bundi.engine.core.window.Window;
 import com.branwilliams.bundi.engine.core.pipeline.RenderContext;
 import com.branwilliams.bundi.engine.core.pipeline.RenderPipeline;
 import com.branwilliams.bundi.engine.ecs.IEntity;
-import com.branwilliams.bundi.engine.material.MaterialFormat;
+import com.branwilliams.bundi.engine.material.SurfaceInputs;
+import com.branwilliams.bundi.engine.shader.modular.ShadingModels;
 import com.branwilliams.bundi.engine.mesh.Mesh;
 import com.branwilliams.bundi.engine.shader.*;
 import com.branwilliams.bundi.engine.material.Material;
@@ -24,7 +25,7 @@ import com.branwilliams.bundi.engine.util.GsonUtils;
 import com.branwilliams.bundi.engine.util.IOUtils;
 import com.branwilliams.bundi.engine.util.Mathf;
 import com.google.gson.Gson;
-import org.joml.Spheref;
+import org.joml.primitives.Spheref;
 import org.joml.Vector3f;
 
 import java.io.IOException;
@@ -44,10 +45,8 @@ public class ClothScene extends AbstractScene {
     private static final String CLOTH_NORMAL = "textures/fabric/fabric_normal.png";
 
     public static final VertexFormat<?> NORMAL_MAPPED_VERTEX_FORMAT = VertexFormat.POSITION_UV_NORMAL_TANGENT;
-    public static final MaterialFormat DIFFUSE_NORMAL_MATERIAL_FORMAT = MaterialFormat.DIFFUSE_NORMAL;
 
     public static final VertexFormat<?> REGULAR_VERTEX_FORMAT = VertexFormat.POSITION_UV_NORMAL;
-    public static final MaterialFormat DIFFUSE_MATERIAL_FORMAT = MaterialFormat.DIFFUSE_SAMPLER2D;
 
     private TextureLoader textureLoader;
 
@@ -102,6 +101,7 @@ public class ClothScene extends AbstractScene {
                 cloth.getParticle(i, 1).setMovable(false);
             }
 
+            cloth.addForce(new Vector3f(0.01F, 0.01F, 0.01F));
 //            // all four corners
 //            cloth.getParticle(0, 0).setMovable(false);
 //            cloth.getParticle(cloth.getParticleSizeX() - 1, 0).setMovable(false);
@@ -126,6 +126,7 @@ public class ClothScene extends AbstractScene {
                 cloth.getParticle(1, i).setMovable(false);
                 cloth.getParticle(2, i).setMovable(false);
             }
+            cloth.addForce(new Vector3f(0.01F, 0.01F, 0.01F));
 
             mesh = new Mesh();
             mesh.setVertexFormat(REGULAR_VERTEX_FORMAT);
@@ -209,28 +210,25 @@ public class ClothScene extends AbstractScene {
         engine.getWindow().setTitle("Cloth FPS=" + engine.getFrames() + " windSpeed=" + windSpeed);
     }
 
-    private Material loadDiffuseMaterial(String diffuse) throws IOException {
-        TextureData textureData = textureLoader.loadTexture(diffuse);
-        Texture diffuseTexture = new Texture(textureData, true);
-        diffuseTexture.bind().linearFilter(true).clampToEdges();
-        Texture.unbind(diffuseTexture);
+    private Texture loadClampedTexture(String path) throws IOException {
+        TextureData textureData = textureLoader.loadTexture(path);
+        Texture texture = new Texture(textureData, true);
+        texture.bind().linearFilter(true).clampToEdges();
+        Texture.unbind(texture);
+        return texture;
+    }
 
-        Material material = new Material(diffuseTexture);
-        material.setMaterialFormat(DIFFUSE_MATERIAL_FORMAT);
-        return material;
+    private Material loadDiffuseMaterial(String diffuse) throws IOException {
+        return Material.builder(ShadingModels.BLINN_PHONG)
+                .texture(SurfaceInputs.BASE_COLOR, loadClampedTexture(diffuse))
+                .build();
     }
 
     private Material loadDiffuseNormalMaterial(String diffuse, String normal) throws IOException {
-        TextureData textureData = textureLoader.loadTexture(normal);
-        Texture normalTexture = new Texture(textureData, true);
-        normalTexture.bind().linearFilter(true).clampToEdges();
-        Texture.unbind(normalTexture);
-
-        Material material = loadDiffuseMaterial(diffuse);
-        material.setTexture(1, normalTexture);
-        material.setMaterialFormat(DIFFUSE_NORMAL_MATERIAL_FORMAT);
-
-        return material;
+        return Material.builder(ShadingModels.BLINN_PHONG)
+                .texture(SurfaceInputs.BASE_COLOR, loadClampedTexture(diffuse))
+                .texture(SurfaceInputs.NORMAL, loadClampedTexture(normal))
+                .build();
     }
 
     private void loadEnvironmentFile() {

@@ -7,9 +7,6 @@ import com.branwilliams.bundi.engine.util.IOUtils;
 import com.branwilliams.bundi.engine.util.Mathf;
 import com.branwilliams.bundi.voxel.components.Atmosphere;
 import org.joml.Matrix4f;
-import org.joml.Vector4f;
-
-import java.nio.file.Path;
 
 import static com.branwilliams.bundi.voxel.VoxelConstants.*;
 
@@ -18,8 +15,6 @@ import static com.branwilliams.bundi.voxel.VoxelConstants.*;
  * @since August 16, 2019
  */
 public class ChunkShaderProgram extends ShaderProgram {
-
-    private final Vector4f fogColor = new Vector4f(0.5F, 0.6F, 0.7F, 1F);
 
     private final Matrix4f worldMatrix = new Matrix4f();
 
@@ -34,6 +29,13 @@ public class ChunkShaderProgram extends ShaderProgram {
         this.createUniform("modelMatrix");
 
         this.createUniform("minBlockLight");
+
+        this.createUniform("viewPos");
+        this.createUniform("fogDensity");
+        this.createUniform("fogColor");
+        this.createUniform("fogHeightFactor");
+
+        this.createUniform("sunPosition");
 
         this.createUniform("material.diffuse");
         this.createUniform("material.normal");
@@ -57,14 +59,14 @@ public class ChunkShaderProgram extends ShaderProgram {
     }
 
     public void setLight(DirectionalLight light) {
-//        this.setUniform("sunPosition", light.getDirection());
+        this.setUniform("sunPosition", light.getDirection());
 //        this.setUniform("fogColor", fogColor);
     }
 
     public void setAtmosphere(Atmosphere atmosphere) {
-//        this.setUniform("fogDensity", atmosphere.getFog().getDensity());
-//        this.setUniform("skyColor", atmosphere.getSkyColor());
-//        this.setUniform("sunColor", atmosphere.getSunColor());
+        this.setUniform("fogDensity", atmosphere.getFog().getDensity());
+        this.setUniform("fogColor", atmosphere.getFog().getColor());
+        this.setUniform("fogHeightFactor", atmosphere.getFog().getHeightFactor());
     }
 
     public void setProjectionMatrix(Projection projection) {
@@ -72,8 +74,8 @@ public class ChunkShaderProgram extends ShaderProgram {
     }
 
     public void setViewMatrix(Camera camera) {
+        this.setUniform("viewPos", camera.getPosition());
         this.setUniform("viewMatrix", camera.toViewMatrix());
-//        this.setUniform("viewPos", camera.getPosition());
     }
 
     public void setModelMatrix(Transformable transformable) {

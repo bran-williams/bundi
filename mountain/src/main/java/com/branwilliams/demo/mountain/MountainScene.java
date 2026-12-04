@@ -48,7 +48,7 @@ public class MountainScene extends AbstractScene {
 
     private static final int TERRAIN_TILE_VERTICES_Z = 256;
 
-    private static final float TERRAIN_TILE_AMPLITUDE = 128;
+    private static final float TERRAIN_TILE_AMPLITUDE = 64;
 
     private static final int WATER_PLANE_LENGTH = 128;
 
@@ -121,7 +121,7 @@ public class MountainScene extends AbstractScene {
             heightGenerator = new HeightmapHeightGenerator(terrainMaterial.getHeightmapTextureData());
         } else {
             float[] frequencies = { 1F, 2F, 4F, 8F, 16F };
-            float[] percentages = { 1F, 1F, 0.5F, 0.25F, 0.5F };
+            float[] percentages = { 1F, 1F, 1F, 1F, 1F };
             heightGenerator = new NoiseGenerator(1024, frequencies, percentages,
                     1F / TERRAIN_TILE_SIZE);
         }

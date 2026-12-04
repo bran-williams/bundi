@@ -3,6 +3,7 @@ package com.branwilliams.bundi.pbr.pipeline.shaders;
 import com.branwilliams.bundi.engine.core.context.EngineContext;
 import com.branwilliams.bundi.engine.shader.*;
 import com.branwilliams.bundi.engine.util.IOUtils;
+import org.joml.Vector3f;
 
 import java.nio.file.Path;
 
@@ -11,12 +12,17 @@ import java.nio.file.Path;
  */
 public class PbrLightShaderProgram extends ShaderProgram {
 
+    private final Vector3f radiance = new Vector3f();
+
     public static final int MAX_LIGHTS_PER_PASS = 16;
 
     public PbrLightShaderProgram(EngineContext engineContext) throws ShaderInitializationException, ShaderUniformException {
         Path directory = engineContext.getAssetDirectory();
         this.setVertexShader(IOUtils.readFile(directory, "shaders/deferred/pbr/light/vertexShader.vert", null));
-        this.setFragmentShader(IOUtils.readFile(directory, "shaders/deferred/pbr/light/fragmentShader.frag", null));
+        // Share the BRDF with the forward modular shaders instead of keeping a copy.
+        this.setFragmentShader("#version 330 core\n#define PBR_BRDF_ONLY\n"
+                + IOUtils.readResource("bundi/shaders/lib/brdf_pbr.glsl", null)
+                + IOUtils.readFile(directory, "shaders/deferred/pbr/light/fragmentShader.frag", null));
         this.link();
 
         for (int i = 0; i < MAX_LIGHTS_PER_PASS; i++) {
@@ -57,7 +63,7 @@ public class PbrLightShaderProgram extends ShaderProgram {
                 throw new ShaderUniformException("Lights cannot be null!");
             }
             this.setUniform("lights" + index + ".position", light.getPosition());
-            this.setUniform("lights" + index + ".color", light.getDiffuse());
+            this.setUniform("lights" + index + ".color", light.getRadiance(radiance));
 //            this.setUniform("lights" + index + ".ambiance", light.getAmbiance());
             this.setUniform("lights" + index + ".constant", light.getAttenuation().getConstant());
             this.setUniform("lights" + index + ".linear", light.getAttenuation().getLinear());

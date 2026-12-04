@@ -52,6 +52,9 @@ public class Window implements Destructible {
 
     private boolean vsync;
 
+    /** The primary monitor's refresh rate in hertz, or 0 if unknown. */
+    private int refreshRate;
+
     private boolean fullscreen;
 
     // True whenever this window is resized. Set to false once it's getter is used.
@@ -94,15 +97,21 @@ public class Window implements Destructible {
         // glfwWindowHint(GLFW_RESIZABLE, GLFW_TRUE);
 
         // Prevent legacy versions of OpenGL from being used.
-        glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
-        glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 2);
         glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
         glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
 
         glfwWindowHint(GLFW_SAMPLES, 0);
 
-        // Actually creates the window.
+        // Actually creates the window. Prefer OpenGL 4.1 (tessellation; the newest core version macOS offers), and
+        // fall back to 3.2, the minimum the engine needs. Features that need 4.x check GL.getCapabilities().
+        glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
+        glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 1);
         windowId = glfwCreateWindow(width, height, title, fullscreen ? glfwGetPrimaryMonitor() : NULL, NULL);
+        if (windowId == NULL) {
+            glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+            glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 2);
+            windowId = glfwCreateWindow(width, height, title, fullscreen ? glfwGetPrimaryMonitor() : NULL, NULL);
+        }
 
         setIcon(DEFAULT_ICON_PATH);
 
@@ -223,8 +232,10 @@ public class Window implements Destructible {
 
         // Positions the window using information provided by the vidmode.
         GLFWVidMode vidmode = glfwGetVideoMode(glfwGetPrimaryMonitor());
-        if (vidmode != null)
+        if (vidmode != null) {
             glfwSetWindowPos(windowId, (vidmode.width() - width) / 2, (vidmode.height() - height) / 2);
+            refreshRate = vidmode.refreshRate();
+        }
 
         // Assigns the window we've initialized as the current glfw context.
         glfwMakeContextCurrent(windowId);
@@ -269,6 +280,13 @@ public class Window implements Destructible {
     /**
      * Updates the window. This will swap the front and back buffers as well as poll for events.
      * */
+    /**
+     * @return The primary monitor's refresh rate in hertz, or 0 if unknown.
+     * */
+    public int getRefreshRate() {
+        return refreshRate;
+    }
+
     public void update() {
         glfwSwapBuffers(windowId);
         glfwPollEvents();

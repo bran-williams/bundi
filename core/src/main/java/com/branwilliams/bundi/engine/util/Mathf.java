@@ -386,13 +386,15 @@ public enum Mathf {
     }
 
     /**
-     * Creates a model matrix given the transformable which always faces the camera's position.
+     * Creates a model matrix given the transformable which always faces the camera. The local +Z axis (the normal of
+     * a quad in the XY plane) is rotated to point back along the camera's front vector, so the quad stays parallel to
+     * the view plane. The transformable's Z rotation (in radians) rolls the quad within that plane.
      * */
     public static Matrix4f toSphericalBillboardedModelMatrix(Matrix4f matrix, Transformable transformable, Camera camera) {
         return matrix.identity().translate(transformable.getPosition()).
-                rotateY(toRadians(180 - camera.getPitch())).
-                rotateX(toRadians(transformable.getRotationAsEuler().x)).
-                rotateZ(toRadians(transformable.getRotationAsEuler().z)).
+                rotateY(billboardYaw(camera)).
+                rotateX(toRadians(camera.getPitch())).
+                rotateZ(transformable.getRotationAsEuler().z).
                 scale(transformable.getScale());
     }
 
@@ -401,14 +403,23 @@ public enum Mathf {
     }
 
     /**
-     * Creates a model matrix given the transformable which always faces the camera's position in yaw.
+     * Creates a model matrix given the transformable which faces the camera in yaw only, staying upright (rotation is
+     * restricted to the world Y axis). The transformable's Z rotation (in radians) rolls the quad within its plane.
      * */
     public static Matrix4f toCylindricalBillboardedModelMatrix(Matrix4f matrix, Transformable transformable, Camera camera) {
         return matrix.identity().translate(transformable.getPosition()).
-                rotateY(toRadians(180 - camera.getPitch())).
-                rotateX(toRadians(camera.getYaw())).
-                rotateZ(toRadians(transformable.getRotationAsEuler().z)).
+                rotateY(billboardYaw(camera)).
+                rotateZ(transformable.getRotationAsEuler().z).
                 scale(transformable.getScale());
+    }
+
+    /**
+     * The rotation about the Y axis (in radians) which turns local +Z to face back toward the camera horizontally.
+     * The camera's front vector is (cos(yaw) * cos(pitch), sin(pitch), sin(yaw) * cos(pitch)), so rotating +Z by
+     * (-90 - yaw) degrees about Y yields the horizontal component of -front.
+     * */
+    private static float billboardYaw(Camera camera) {
+        return toRadians(-90F - camera.getYaw());
     }
 
     public static Matrix4f toCylindricalBillboardedModelMatrix(Transformable transformable, Camera camera) {

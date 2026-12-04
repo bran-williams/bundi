@@ -1,5 +1,6 @@
 package com.branwilliams.bundi.cloth.pipeline;
 
+import org.joml.Vector3f;
 import com.branwilliams.bundi.engine.core.context.EngineContext;
 import com.branwilliams.bundi.engine.shader.*;
 import com.branwilliams.bundi.engine.util.IOUtils;
@@ -57,11 +58,15 @@ public class ClothShaderProgram extends ShaderProgram {
 //        this.setUniform("material.shininess", (float) material.getPropertyOrDefault("materialShininess", 0F));
 //    }
 
-    public void setLight(DirectionalLight light) {
+    /**
+     * Sets the light. The light's radiance drives both the diffuse and specular terms.
+     * */
+    public void setLight(DirectionalLight light, Vector3f ambient) {
+        Vector3f radiance = light.getRadiance(new Vector3f());
         this.setUniform("directionalLight.direction", light.getDirection());
-        this.setUniform("directionalLight.ambient", light.getAmbient());
-        this.setUniform("directionalLight.diffuse", light.getDiffuse());
-        this.setUniform("directionalLight.specular", light.getSpecular());
+        this.setUniform("directionalLight.ambient", ambient);
+        this.setUniform("directionalLight.diffuse", radiance);
+        this.setUniform("directionalLight.specular", radiance);
     }
 
     public void setProjectionMatrix(Projection projection) {

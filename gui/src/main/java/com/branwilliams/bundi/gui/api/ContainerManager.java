@@ -31,6 +31,9 @@ public class ContainerManager implements Destructible, MouseListener, KeyListene
     // Enable layering of components when true.
     private boolean layering = true;
 
+    // When false, mouse input is ignored and no container is hovered.
+    private boolean mouseInputEnabled = true;
+
     public ContainerManager(Scene scene, Window window, RenderManager renderManager, Toolbox toolbox) {
         this.window = new ScreenWidget(scene, window);
         this.renderManager = renderManager;
@@ -46,6 +49,18 @@ public class ContainerManager implements Destructible, MouseListener, KeyListene
         return null;
     }
 
+    /**
+     * @return The component with the tag.
+     * @throws IllegalStateException if there is none, naming the tag, e.g. when a UI file and its screen disagree.
+     * */
+    public <T extends Component> T require(String tag) {
+        T component = getByTag(tag);
+        if (component == null) {
+            throw new IllegalStateException("The UI has no component tagged '" + tag + "'");
+        }
+        return component;
+    }
+
     public List<Container> getContainers() {
         return containers;
     }
@@ -54,9 +69,11 @@ public class ContainerManager implements Destructible, MouseListener, KeyListene
      * Invoked to render the containers.
      * */
     public void render() {
+        renderManager.beginOverlays();
         for (Container container : containers) {
             renderManager.render(container);
         }
+        renderManager.endOverlays();
         if (tooltip != null) {
             tooltip.updatePosition(toolbox.getMouseX(), toolbox.getMouseY());
             renderManager.render(tooltip);
@@ -98,6 +115,15 @@ public class ContainerManager implements Destructible, MouseListener, KeyListene
         this.containers.clear();
     }
 
+    public boolean isAnyHovered() {
+        for (Container container : containers) {
+            if (container.isHovered()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public boolean contains(String tag) {
         for (Container container : this.containers) {
             if (container.getTag().equals(tag)) {
@@ -107,18 +133,58 @@ public class ContainerManager implements Destructible, MouseListener, KeyListene
         return false;
     }
 
+    public boolean isMouseInputEnabled() {
+        return mouseInputEnabled;
+    }
+
+    /**
+     * Enables or disables mouse input to the containers, e.g. so the user can interact with what is underneath the gui.
+     * While disabled, no container is hovered.
+     * */
+    public void setMouseInputEnabled(boolean mouseInputEnabled) {
+        if (this.mouseInputEnabled == mouseInputEnabled)
+            return;
+
+        this.mouseInputEnabled = mouseInputEnabled;
+        if (mouseInputEnabled) {
+            updateHover(toolbox.getMouseX(), toolbox.getMouseY());
+        } else {
+            this.tooltip = null;
+            for (Container container : containers) {
+                container.setHovered(false);
+            }
+        }
+    }
+
     @Override
     public void move(Window window, float newMouseX, float newMouseY, float oldMouseX, float oldMouseY) {
+        if (mouseInputEnabled)
+            updateHover((int) newMouseX, (int) newMouseY);
+    }
+
+    private void updateHover(int mouseX, int mouseY) {
         // Used to ensure only one container is updated with a true hover state.
         boolean hover = true;
 
         // Reset the tool tip, since we will be calculating the hover state of each component.
         this.tooltip = null;
 
+        // An overlay under the mouse (e.g. an expanded dropdown) takes the hover over any container beneath it.
+        Container overlayContainer = null;
         for (int i = containers.size() - 1; i >= 0; i--) {
             Container container = containers.get(i);
+            if (container.isVisible() && container.isOverlayAt(mouseX, mouseY)) {
+                overlayContainer = container;
+                break;
+            }
+        }
+
+        for (int i = containers.size() - 1; i >= 0; i--) {
+            Container container = containers.get(i);
+            boolean underMouse = overlayContainer == null ? container.isPointInside(mouseX, mouseY)
+                    : container == overlayContainer;
             // Set hover true if no other container has been set hovered = true and this container has the mouse over it.
-            if (hover && container.isPointInside((int) newMouseX, (int) newMouseY)) {
+            if (hover && underMouse) {
                 this.tooltip = container.getTooltip();
                 container.setHovered(true);
                 hover = false;
@@ -129,6 +195,9 @@ public class ContainerManager implements Destructible, MouseListener, KeyListene
 
     @Override
     public void press(Window window, float mouseX, float mouseY, int buttonId) {
+        if (!mouseInputEnabled)
+            return;
+
         ClickEvent clickEvent = new ClickEvent(ClickEvent.MouseClickAction.MOUSE_PRESS, (int) mouseX, (int) mouseY, buttonId);
 
         for (int i = containers.size() - 1; i >= 0; i--) {
@@ -146,6 +215,9 @@ public class ContainerManager implements Destructible, MouseListener, KeyListene
 
     @Override
     public void release(Window window, float mouseX, float mouseY, int buttonId) {
+        if (!mouseInputEnabled)
+            return;
+
         ClickEvent clickEvent = new ClickEvent(ClickEvent.MouseClickAction.MOUSE_RELEASE, (int) mouseX, (int) mouseY, buttonId);
         for (int i = containers.size() - 1; i >= 0; i--) {
             Container container = containers.get(i);
@@ -156,6 +228,9 @@ public class ContainerManager implements Destructible, MouseListener, KeyListene
 
     @Override
     public void wheel(Window window, double xoffset, double yoffset) {
+        if (!mouseInputEnabled)
+            return;
+
         for (Container container : containers) {
             if (container.isActivated(MouseWheelDirection.class, yoffset > 0 ? MouseWheelDirection.UP : MouseWheelDirection.DOWN))
                 break;

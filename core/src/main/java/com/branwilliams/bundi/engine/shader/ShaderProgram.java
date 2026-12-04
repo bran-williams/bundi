@@ -151,11 +151,30 @@ public class ShaderProgram {
      * Finds the location of a uniform variable and stores it within the uniform map.
      * */
     public void createUniform(String name) throws ShaderUniformException {
+        createUniform(name, true);
+    }
+
+    /**
+     * Looks up the location of a uniform.
+     *
+     * @param required When false, a uniform the GLSL compiler optimized away is stored with location -1, which
+     *                 OpenGL silently ignores when it is set. Generated shaders use this because not every declared
+     *                 uniform is used by every variant.
+     * */
+    public void createUniform(String name, boolean required) throws ShaderUniformException {
         int location = glGetUniformLocation(id, name);
-        if (location < 0)
+        if (location < 0 && required)
             throw new ShaderUniformException("Unable to find uniform: " + name);
 
         uniforms.put(name, location);
+    }
+
+    /**
+     * @return True if the uniform was created and is used by the linked program.
+     * */
+    public boolean hasUniform(String name) {
+        Integer location = uniforms.get(name);
+        return location != null && location >= 0;
     }
 
     /**
@@ -226,6 +245,17 @@ public class ShaderProgram {
                 pos += vectorSize;
             }
             glUniform4fv(uniforms.get(name), floatBuffer);
+        }
+    }
+
+    /**
+     * Assigns the float uniform array variable a new value.
+     * */
+    public void setUniform(String name, float[] values) {
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            FloatBuffer floatBuffer = stack.mallocFloat(values.length);
+            floatBuffer.put(values).flip();
+            glUniform1fv(uniforms.get(name), floatBuffer);
         }
     }
 

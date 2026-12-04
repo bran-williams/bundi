@@ -26,8 +26,12 @@ uniform Material material;
 uniform vec3 sunPosition;
 uniform vec4 sunColor;
 uniform vec4 skyColor;
-uniform float fogDensity;
+
 uniform int minBlockLight;
+
+int unpackSun(int light) {
+    return (light & 0xF000) >> 12;
+}
 
 int unpackRed(int light) {
     return (light & 0xF00) >> 8;
@@ -58,7 +62,10 @@ vec3 calculateMappedNormal(vec3 normal, vec3 tangent, vec3 bumpMapNormal) {
 }
 
 vec3 calculateLightFactor(int blockLight) {
-    float minLight = max(MIN_BLOCK_LIGHT, minBlockLight);
+    float sunlightIntensity = clamp(-sunPosition.y, 0, 1);
+
+    float sun =  float(unpackSun(blockLight)) * sunlightIntensity;
+    float minLight = max(sun, max(MIN_BLOCK_LIGHT, minBlockLight));
 
     float lightR = min(MAX_BLOCK_LIGHT, max(minLight, float(unpackRed(blockLight)))) / MAX_BLOCK_LIGHT;
     float lightG = min(MAX_BLOCK_LIGHT, max(minLight, float(unpackGreen(blockLight)))) / MAX_BLOCK_LIGHT;
@@ -67,9 +74,28 @@ vec3 calculateLightFactor(int blockLight) {
 }
 
 float packLightIntoAlpha(int blockLight) {
-    float brightestLight = max(max(float(unpackRed(blockLight)), float(unpackGreen(blockLight))), float(unpackBlue(blockLight)));
+    float brightestLight = max(unpackSun(blockLight), max(max(float(unpackRed(blockLight)), float(unpackGreen(blockLight))), float(unpackBlue(blockLight))));
     return 1.0 + brightestLight;
 }
+
+uniform vec3 viewPos;
+uniform vec4 fogColor;
+uniform float fogDensity;
+uniform float fogHeightFactor;
+
+//
+vec4 computeFog(vec4 lightColor) {
+    vec3 fogOrigin = viewPos;
+    vec3 fogDirection = normalize(passFragPos - fogOrigin);
+    float fogDepth = distance(passFragPos, fogOrigin);
+    float fogAmount = fogHeightFactor * exp(-fogOrigin.y * fogDensity) *
+                    (1.0 - exp(-fogDepth * fogDirection.y * fogDensity)) / fogDirection.y;
+    fogAmount = clamp(fogAmount, 0, 1);
+
+    return mix( lightColor, fogColor, fogAmount );
+}
+
+
 
 void main() {
     vec4 materialDiffuse = texture(material.diffuse, passTextureCoordinates);
@@ -85,7 +111,8 @@ void main() {
     vec3 materialNormal = texture(material.normal, passTextureCoordinates).rgb;
     vec3 emission = texture(material.emission, passTextureCoordinates).rgb;
 
-    fragColor = vec4(diffuse, packLightIntoAlpha(blockLight));
+//    fragColor = vec4(diffuse, packLightIntoAlpha(blockLight));
+    fragColor = vec4(computeFog(vec4(diffuse, 1.0)).rgb, packLightIntoAlpha(blockLight));
     fragNormal = vec4(calculateMappedNormal(passNormal, passTangent, materialNormal), 1.0);
     fragEmissive = vec4(emission.rgb * diffuseLightFactor, 1.0);
 }
