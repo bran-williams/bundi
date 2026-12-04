@@ -50,23 +50,40 @@ public enum MeshRenderer {
     }
 
     /**
+     * Binds and renders a given mesh with the given material, overriding the mesh's primitive type, e.g. with
+     * GL_PATCHES for tessellated programs.
+     * */
+    public static void render(Mesh mesh, Material material, int renderMode) {
+        bind(mesh, material);
+        render(mesh, renderMode);
+        unbind(mesh, material);
+    }
+
+    /**
      * Renders the provided render batch.
      * */
     public static void render(Mesh mesh) {
+        render(mesh, mesh.getRenderMode());
+    }
+
+    /**
+     * Renders the provided render batch as the given primitive type.
+     * */
+    public static void render(Mesh mesh, int renderMode) {
         if (mesh.hasIndices()) {
             if (mesh.hasInstances()) {
-                glDrawElementsInstanced(mesh.getRenderMode(), mesh.getIndiceCount(), GL_UNSIGNED_INT, 0,
+                glDrawElementsInstanced(renderMode, mesh.getIndiceCount(), GL_UNSIGNED_INT, 0,
                         mesh.getInstanceCount());
             } else {
-                glDrawElements(mesh.getRenderMode(), mesh.getIndiceCount(), GL_UNSIGNED_INT, 0);
+                glDrawElements(renderMode, mesh.getIndiceCount(), GL_UNSIGNED_INT, 0);
             }
         } else {
             if (mesh.getVertexCount() <= 0) {
                 log.error("Mesh has a vertex count of zero: " + mesh);
             } else if (mesh.hasInstances()) {
-                glDrawArraysInstanced(mesh.getRenderMode(), 0, mesh.getVertexCount(), mesh.getInstanceCount());
+                glDrawArraysInstanced(renderMode, 0, mesh.getVertexCount(), mesh.getInstanceCount());
             } else {
-                glDrawArrays(mesh.getRenderMode(), 0, mesh.getVertexCount());
+                glDrawArrays(renderMode, 0, mesh.getVertexCount());
             }
         }
     }

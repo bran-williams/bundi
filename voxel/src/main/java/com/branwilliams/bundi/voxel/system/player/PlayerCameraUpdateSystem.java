@@ -8,7 +8,7 @@ import com.branwilliams.bundi.engine.ecs.IEntity;
 import com.branwilliams.bundi.engine.ecs.matchers.ClassComponentMatcher;
 import com.branwilliams.bundi.engine.shader.Transformable;
 import com.branwilliams.bundi.engine.util.Mathf;
-import com.branwilliams.bundi.voxel.scene.VoxelScene;
+import com.branwilliams.bundi.voxel.scene.VoxelPlayGameScene;
 import com.branwilliams.bundi.voxel.components.CameraComponent;
 import com.branwilliams.bundi.voxel.components.PlayerState;
 import org.joml.Vector3f;
@@ -26,7 +26,7 @@ public class PlayerCameraUpdateSystem extends AbstractSystem {
 
     private Map<Integer, Vector3f> prevPos = new HashMap<>();
 
-    public PlayerCameraUpdateSystem(VoxelScene scene) {
+    public PlayerCameraUpdateSystem(VoxelPlayGameScene scene) {
         super(new ClassComponentMatcher(Transformable.class, PlayerState.class, CameraComponent.class));
     }
 

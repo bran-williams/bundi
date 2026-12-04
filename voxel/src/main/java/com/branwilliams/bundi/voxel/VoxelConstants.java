@@ -1,5 +1,11 @@
 package com.branwilliams.bundi.voxel;
 
+import com.branwilliams.bundi.engine.shader.dynamic.VertexElement;
+import com.branwilliams.bundi.engine.shader.dynamic.VertexElements;
+import com.branwilliams.bundi.engine.shader.dynamic.VertexFormat;
+import com.branwilliams.bundi.voxel.render.mesh.ChunkMesh;
+import com.branwilliams.bundi.voxel.render.mesh.PositionLightVertexElement;
+
 /**
  * @author Brandon
  * @since August 13, 2019
@@ -55,5 +61,20 @@ public class VoxelConstants {
     public static final float MAX_AO = 3F;
 
     public static final float MIN_AO = 0F;
+
+    /**
+     * See {@link PositionLightVertexElement} for details.
+     * */
+    public static final VertexElement POS_LIGHT = new PositionLightVertexElement();
+
+    /**
+     * This is the vertex format used by chunks.
+     * */
+    public static final VertexFormat<VertexElement> CHUNK_VERTEX_FORMAT = new VertexFormat<>(POS_LIGHT,
+            VertexElements.UV, VertexElements.NORMAL, VertexElements.TANGENT);
+
+    public static int RENDER_MODE_CUBE = 0;
+
+    public static int RENDER_MODE_FLOWER = 1;
 
 }

@@ -2,13 +2,14 @@ package com.branwilliams.bundi.voxel.world.storage;
 
 import com.branwilliams.bundi.engine.core.Destructible;
 import com.branwilliams.bundi.engine.util.RateLimiter;
-import com.branwilliams.bundi.voxel.render.mesh.builder.VoxelChunkMeshBuilder;
+import com.branwilliams.bundi.voxel.render.builder.VoxelChunkMeshBuilder;
 import com.branwilliams.bundi.voxel.render.mesh.ChunkMesh;
 import com.branwilliams.bundi.voxel.world.VoxelWorld;
 import com.branwilliams.bundi.voxel.world.chunk.ChunkPos;
 import com.branwilliams.bundi.voxel.world.chunk.VoxelChunk;
 
 import java.util.*;
+import java.util.function.BiConsumer;
 
 /**
  * @author Brandon
@@ -31,6 +32,18 @@ public class ChunkMeshStorage implements Destructible {
         this.meshes = new HashMap<>();
     }
 
+    public void updateForRender() {
+        unloadMeshes();
+    }
+
+    public void renderMeshes(VoxelWorld world, BiConsumer<VoxelChunk, ChunkMesh> consumer) {
+        for (ChunkPos chunkPos : world.getVisibleChunks()) {
+            VoxelChunk chunk = world.getChunks().getChunk(chunkPos);
+            ChunkMesh chunkMesh = getMesh(world, chunk);
+            consumer.accept(chunk, chunkMesh);
+        }
+    }
+
     public void loadChunkMesh(ChunkPos chunkPos, VoxelChunk voxelChunk) {
         ChunkMesh mesh = meshes.get(chunkPos);
 
@@ -48,6 +61,7 @@ public class ChunkMeshStorage implements Destructible {
 
         if (mesh != null) {
             mesh.unassign();
+
         }
     }
 
@@ -75,6 +89,7 @@ public class ChunkMeshStorage implements Destructible {
                     if (meshCreationLimiter.reached()) {
                         mesh.load();
                         voxelChunkMeshBuilder.rebuildChunkMesh(voxelWorld, voxelChunk, mesh);
+                        voxelWorld.forceUpdateSunlight(voxelChunk);
                         meshCreationLimiter.reset();
                         break;
                     } else {

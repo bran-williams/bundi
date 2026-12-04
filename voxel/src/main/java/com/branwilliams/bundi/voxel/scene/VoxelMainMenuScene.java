@@ -54,8 +54,7 @@ public class VoxelMainMenuScene extends AbstractScene {
         JsonLoader jsonLoader = new JsonLoader(assetDirectory);
         jsonLoader.initialize(window.getKeycodes());
 
-        voxelRegistry = VoxelUtils.loadVoxelRegistry(jsonLoader,
-                Paths.get("voxel_properties_hd.json"));
+        voxelRegistry = VoxelUtils.loadVoxelRegistry(jsonLoader, Paths.get("voxel_properties_hd.json"));
         texturePack = VoxelUtils.loadVoxelTextures(voxelRegistry, jsonLoader, assetDirectory,
                 Paths.get("default_textures.json"));
     }
@@ -71,7 +70,7 @@ public class VoxelMainMenuScene extends AbstractScene {
         if (stop) {
             engine.stop();
         } else if (playGame) {
-            engine.setScene(new VoxelScene(voxelRegistry, texturePack));
+            engine.setScene(new VoxelPlayGameScene(voxelRegistry, texturePack));
         }
     }
 

@@ -1,0 +1,136 @@
+[
+  {
+    "id": 1,
+    "name": "grass",
+    "top": {
+      "albedo": "cubes/textures/Grass005/Grass005_1K-PNG_Color.png",
+      "normal": "cubes/textures/Grass005/Grass005_1K-PNG_NormalGL.png",
+      "roughness": "cubes/textures/Grass005/Grass005_1K-PNG_Roughness.png",
+      "ao": "cubes/textures/Grass005/Grass005_1K-PNG_AmbientOcclusion.png",
+      "displacement": "cubes/textures/Grass005/Grass005_1K-PNG_Displacement.png",
+      "displacementScale": 0.08,
+      "displacementMidLevel": 0.5
+    },
+    "tile": 0.25,
+    "editStrength": 1.0,
+    "grass": 1.0,
+    "grassType": "meadow"
+  },
+  {
+    "id": 2,
+    "name": "rock",
+    "top": {
+      "albedo": "cubes/textures/Rock058/Rock058_1K-PNG_Color.png",
+      "normal": "cubes/textures/Rock058/Rock058_1K-PNG_NormalGL.png",
+      "roughness": "cubes/textures/Rock058/Rock058_1K-PNG_Roughness.png",
+      "ao": "cubes/textures/Rock058/Rock058_1K-PNG_AmbientOcclusion.png",
+      "displacement": "cubes/textures/Rock058/Rock058_1K-PNG_Displacement.png",
+      "displacementScale": 0.6,
+      "displacementMidLevel": 0.5
+    },
+    "tile": 0.15,
+    "editStrength": 0.35
+  },
+
+  {
+    "id": 3,
+    "name": "bricks",
+    "top": {
+      "albedo": "cubes/textures/Bricks104/Bricks104_1K-PNG_Color.png",
+      "ao": "cubes/textures/Bricks104/Bricks104_1K-PNG_AmbientOcclusion.png",
+      "normal": "cubes/textures/Bricks104/Bricks104_1K-PNG_NormalGL.png",
+      "roughness": "cubes/textures/Bricks104/Bricks104_1K-PNG_Roughness.png",
+      "displacement": "cubes/textures/Bricks104/Bricks104_1K-PNG_Displacement.png",
+      "displacementScale": 0.12,
+      "displacementMidLevel": 0.5
+    },
+    "tile": 0.2,
+    "editStrength": 2.0
+  },
+  {
+    "id": 4,
+    "name": "snow",
+    "top": {
+      "albedo": "cubes/textures/Snow014/Snow014_1K-PNG_Color.png",
+      "normal": "cubes/textures/Snow014/Snow014_1K-PNG_NormalGL.png",
+      "ao": "cubes/textures/Snow014/Snow014_1K-PNG_AmbientOcclusion.png",
+      "roughness": "cubes/textures/Snow014/Snow014_1K-PNG_Roughness.png",
+      "displacement": "cubes/textures/Snow014/Snow014_1K-PNG_Displacement.png",
+      "displacementScale": 0.12,
+      "displacementMidLevel": 0.5
+    },
+    "side": {
+      "albedo": "cubes/textures/Snow014/Snow014_1K-PNG_Color.png",
+      "normal": "cubes/textures/Snow014/Snow014_1K-PNG_NormalGL.png",
+      "ao": "cubes/textures/Snow014/Snow014_1K-PNG_AmbientOcclusion.png",
+      "roughness": "cubes/textures/Snow014/Snow014_1K-PNG_Roughness.png",
+      "displacement": "cubes/textures/Snow014/Snow014_1K-PNG_Displacement.png",
+      "displacementScale": 0.12,
+      "displacementMidLevel": 0.5
+    },
+    "tile": 0.2,
+    "editStrength": 1.5
+  },
+  {
+    "id": 5,
+    "name": "bamboo",
+    "top": {
+      "albedo": "cubes/textures/bamboo/bamboo-wood-semigloss-albedo.png",
+      "metallic": "cubes/textures/bamboo/bamboo-wood-semigloss-metal.png",
+      "ao": "cubes/textures/bamboo/bamboo-wood-semigloss-ao.png",
+      "normal": "cubes/textures/bamboo/bamboo-wood-semigloss-normal.png",
+      "roughness": "cubes/textures/bamboo/bamboo-wood-semigloss-roughness.png"
+    },
+    "tile": 0.15,
+    "editStrength": 0.35
+  },
+  {
+    "id": 6,
+    "name": "fabric2",
+    "top": {
+      "albedo": "cubes/textures/fabric5/Fabric 05_diffuse.png",
+      "normal": "cubes/textures/fabric5/Fabric 05_normal.png",
+      "roughness": "cubes/textures/fabric5/Fabric 05_roughness.png"
+    },
+    "tile": 0.15,
+    "editStrength": 0.35
+  },
+  {
+    "id": 7,
+    "name": "metal_rust",
+    "top": {
+      "albedo": "cubes/textures/metal_rust/Metal Rust_baseColor.png",
+      "normal": "cubes/textures/metal_rust/Metal Rust_normal.png",
+      "roughness": "cubes/textures/metal_rust/Metal Rust_roughness.png"
+    },
+    "tile": 0.15,
+    "editStrength": 0.35
+  },
+  {
+    "id": 8,
+    "name": "rust_iron",
+    "top": {
+      "albedo": "cubes/textures/rustediron/rustediron2_basecolor.png",
+      "metallic": "cubes/textures/rustediron/rustediron2_metallic.png",
+      "normal": "cubes/textures/rustediron/rustediron2_normal.png",
+      "roughness": "cubes/textures/rustediron/rustediron2_roughness.png"
+    },
+    "tile": 0.15,
+    "editStrength": 0.35
+  },
+  {
+    "id": 9,
+    "name": "glow_crystal",
+    "top": {
+      "albedo": "cubes/textures/Ice003/Ice003_1K-PNG_Color.png",
+      "normal": "cubes/textures/Ice003/Ice003_1K-PNG_NormalGL.png",
+      "roughness": "cubes/textures/Ice003/Ice003_1K-PNG_Roughness.png",
+      "displacement": "cubes/textures/Ice003/Ice003_1K-PNG_Displacement.png",
+      "displacementScale": 0.12,
+      "displacementMidLevel": 0.5
+    },
+    "tile": 0.2,
+    "editStrength": 0.5,
+    "light": [15, 10, 4]
+  }
+]

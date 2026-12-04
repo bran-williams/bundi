@@ -20,17 +20,20 @@ import java.util.Objects;
  */
 public class VoxelFaceTexture implements Destructible {
 
+    // Only the texture paths are read from json. The TextureData fields are populated by load() and are transient so
+    // Gson does not reflect into them (their ByteBuffers live in java.nio, which modern JDKs do not open to Gson).
+
     private String diffuse;
-    private TextureData diffuseTextureData;
+    private transient TextureData diffuseTextureData;
 
     private String specular;
-    private TextureData specularTextureData;
+    private transient TextureData specularTextureData;
 
     private String normal;
-    private TextureData normalTextureData;
+    private transient TextureData normalTextureData;
 
     private String emission;
-    private TextureData emissionTextureData;
+    private transient TextureData emissionTextureData;
 
     public VoxelFaceTexture(String diffuse, String specular, String normal, String emission) {
         this.diffuse = diffuse;

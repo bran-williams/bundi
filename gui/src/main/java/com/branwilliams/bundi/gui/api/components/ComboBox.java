@@ -73,6 +73,16 @@ public class ComboBox<I> extends Component {
     }
 
     @Override
+    public boolean isOverlay() {
+        return expanded;
+    }
+
+    @Override
+    public boolean isOverlayAt(int x, int y) {
+        return expanded && isPointInside(x, y);
+    }
+
+    @Override
     public boolean isPointInside(int x, int y) {
         return super.isPointInside(x, y) || getHoveredItem(x, y) != -1;
     }
@@ -128,13 +138,16 @@ public class ComboBox<I> extends Component {
 
     public void setSelected(int selected) {
         this.selected = selected;
-        if (this.selected < 0)
-            this.selected = 0;
         if (this.selected >= items.length)
             this.selected = items.length - 1;
+        if (this.selected < 0)
+            this.selected = 0;
     }
 
+    /**
+     * @return The selected item, or null when there are no items.
+     * */
     public I getSelectedItem() {
-        return items[selected];
+        return items.length == 0 ? null : items[selected];
     }
 }

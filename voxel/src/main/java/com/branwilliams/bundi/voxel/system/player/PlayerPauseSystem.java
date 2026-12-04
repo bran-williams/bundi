@@ -8,7 +8,7 @@ import com.branwilliams.bundi.engine.ecs.EntitySystemManager;
 import com.branwilliams.bundi.engine.ecs.IEntity;
 import com.branwilliams.bundi.engine.ecs.matchers.ClassComponentMatcher;
 import com.branwilliams.bundi.voxel.VoxelGameState;
-import com.branwilliams.bundi.voxel.scene.VoxelScene;
+import com.branwilliams.bundi.voxel.scene.VoxelPlayGameScene;
 import com.branwilliams.bundi.voxel.components.PlayerControls;
 import com.branwilliams.bundi.voxel.gui.screens.PauseGuiScreen;
 
@@ -17,9 +17,9 @@ import com.branwilliams.bundi.voxel.gui.screens.PauseGuiScreen;
  * */
 public class PlayerPauseSystem extends AbstractSystem implements KeyListener {
 
-    private final VoxelScene scene;
+    private final VoxelPlayGameScene scene;
 
-    public PlayerPauseSystem(VoxelScene scene) {
+    public PlayerPauseSystem(VoxelPlayGameScene scene) {
         super(new ClassComponentMatcher(PlayerControls.class));
         this.scene = scene;
         scene.addKeyListener(this);

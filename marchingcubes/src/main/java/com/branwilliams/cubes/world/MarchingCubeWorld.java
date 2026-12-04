@@ -1,123 +1,639 @@
 package com.branwilliams.cubes.world;
 
-import com.branwilliams.bundi.engine.core.Engine;
-import com.branwilliams.bundi.engine.core.Updateable;
-import com.branwilliams.bundi.engine.util.Grid3i;
-import com.branwilliams.bundi.engine.util.Mathf;
-import com.branwilliams.cubes.GridCellMesh;
-import com.branwilliams.cubes.builder.GridBuilder;
-import com.branwilliams.cubes.builder.GridMeshBuilder;
+import com.branwilliams.bundi.engine.material.Material;
+import com.branwilliams.bundi.engine.shader.modular.Renderable;
+import com.branwilliams.bundi.engine.util.PackedLight;
+import com.branwilliams.cubes.lighting.LightAccess;
+import com.branwilliams.cubes.lighting.LightingRules;
+import com.branwilliams.cubes.lighting.WorldLighting;
 import com.branwilliams.cubes.math.RaycastResult;
+import com.branwilliams.cubes.terrain.TerrainChunkData;
+import com.branwilliams.cubes.terrain.TerrainGenerator;
+import com.branwilliams.cubes.utils.MarchingCubesPolygonizer.NormalMode;
+import com.branwilliams.cubes.utils.MarchingCubesRaycaster;
+import com.branwilliams.cubes.water.WaterAccess;
+import com.branwilliams.cubes.water.WaterSimulation;
 import org.joml.Vector3f;
-import org.joml.Vector3i;
 
+import java.util.Collection;
+import java.util.LinkedHashSet;
+import java.util.Set;
+import java.util.function.Consumer;
 
 /**
- * @author Brandon
- * @since January 25, 2020
+ * An unbounded XZ grid of {@link ChunkColumn}s, each a fixed stack of {@link TerrainSection}s, holding a density, a
+ * material and a light level per grid point. Owned by the main thread.
+ * <br/><br/>
+ * Grid coordinates are integers: grid point (x, y, z) sits at world position (x, y, z) * cubeSize. Points in columns
+ * that aren't loaded, and points above or below the world, read as empty air; writes to them are ignored. Seams
+ * between loaded and unloaded columns are kept correct by the streamer's ready rule, not here: nothing is meshed
+ * until its neighbors are final.
+ * <br/><br/>
+ * Columns are loaded and unloaded by a {@link ChunkStreamer}, or directly with {@link #loadColumn} (tests and tools).
  */
-public class MarchingCubeWorld<GridData extends PointData> implements Updateable {
+public class MarchingCubeWorld {
 
-    private final Grid3i<MarchingCubeChunk<GridData>> chunks;
+    /** How far below the iso level empty space outside the world is. */
+    public static final float OUTSIDE_OFFSET = 1F;
 
-    private final WorldProperties worldProperties;
+    private final WorldProperties properties;
 
-    private final GridBuilder<GridData> gridBuilder;
+    private final ColumnGenerator columnGenerator;
 
-    private final GridMeshBuilder<GridData> gridMeshBuilder;
+    private final ColumnMap columns = new ColumnMap();
 
-    public MarchingCubeWorld(WorldProperties worldProperties,
-                             GridBuilder<GridData> gridBuilder,
-                             GridMeshBuilder<GridData> gridCellMeshBuilder) {
-        this.worldProperties = worldProperties;
-        this.gridBuilder = gridBuilder;
-        this.gridMeshBuilder = gridCellMeshBuilder;
+    /** Sections that have been meshed and are out of date. */
+    private final Set<TerrainSection> dirtySections = new LinkedHashSet<>();
 
-        this.chunks = new Grid3i<>(MarchingCubeChunk[]::new, worldProperties.getWorldDimensions().x,
-                worldProperties.getWorldDimensions().y, worldProperties.getWorldDimensions().z);
+    private WorldLighting lighting;
+
+    private WaterSimulation water;
+
+    /** Meshed sections whose water changed (and nothing else); rebuilt in a slower lane than edits. */
+    private final Set<TerrainSection> waterDirtySections = new LinkedHashSet<>();
+
+    private Material terrainMaterial;
+
+    private NormalMode raycastNormalMode = NormalMode.GRADIENT;
+
+    /** The material of solid points that have none. */
+    private int defaultMaterial = 1;
+
+    /** The version of the generator new columns are generated with; saved with each column. */
+    private int generatorVersion;
+
+    public MarchingCubeWorld(WorldProperties properties, TerrainGenerator generator) {
+        this.properties = properties;
+        this.columnGenerator = new ColumnGenerator(generator, properties);
     }
 
-    public void update(Engine engine, double deltaTime) {
-        for (MarchingCubeChunk<GridData> chunk : chunks) {
-            if (chunk.isDirty()) {
-                gridMeshBuilder.buildMesh(this, chunk.getGridData(), chunk.getOffset(),
-                        chunk.getGridCellMesh());
-                chunk.resetDirty();
+    // --- Columns
+
+    /**
+     * Generates a column on this thread and puts it in the world as {@link ColumnState#GENERATED}. Does nothing if
+     * the column already has data.
+     *
+     * @return The column.
+     * */
+    public ChunkColumn loadColumn(int columnX, int columnZ) {
+        ChunkColumn existing = columns.get(columnX, columnZ);
+        if (existing != null && existing.hasData()) {
+            return existing;
+        }
+        ColumnPos pos = new ColumnPos(columnX, columnZ);
+        return insertColumn(columnGenerator.generate(pos, getLightingRules(), getIsoLevel()));
+    }
+
+    /**
+     * Loads a square of columns on this thread, centered on a column, and brings them to {@link ColumnState#LIT}
+     * (exchanging light across their borders). For tests and tools; the streamer loads columns in the background.
+     * */
+    public void loadArea(int centerX, int centerZ, int radius) {
+        for (int x = centerX - radius; x <= centerX + radius; x++) {
+            for (int z = centerZ - radius; z <= centerZ + radius; z++) {
+                loadColumn(x, z);
+            }
+        }
+        for (int x = centerX - radius; x <= centerX + radius; x++) {
+            for (int z = centerZ - radius; z <= centerZ + radius; z++) {
+                ChunkColumn column = columns.get(x, z);
+                if (column.getState() != ColumnState.GENERATED) {
+                    continue;
+                }
+                if (lighting != null) {
+                    lighting.requestLit(column);
+                } else {
+                    column.setState(ColumnState.LIT);
+                }
+            }
+        }
+        if (lighting != null) {
+            lighting.runToCompletion();
+        }
+    }
+
+    /**
+     * Publishes a generated column to the world, as {@link ColumnState#GENERATED}. Replaces a queued placeholder at
+     * the same position, keeping its streaming state (wanted, target).
+     *
+     * @return The column now in the world.
+     * */
+    public ChunkColumn insertColumn(ColumnGenerator.GeneratedColumn generated) {
+        ColumnPos pos = generated.pos();
+        ChunkColumn column = columns.get(pos);
+        if (column == null) {
+            column = new ChunkColumn(pos);
+            columns.put(column);
+        }
+        if (column.hasData()) {
+            throw new IllegalStateException("Column " + pos + " already has data");
+        }
+        // Rules are immutable and replaced when they change, so identity tells whether they changed.
+        if (lighting != null && lighting.getRules() != generated.rules()) {
+            // Lit with other rules (e.g. the iso level changed while it was generating): light it again.
+            WorldLighting.relightColumn(generated, lighting.getRules());
+        }
+
+        TerrainChunkData[] data = generated.sections();
+        TerrainSection[] sections = new TerrainSection[data.length];
+        int sizeX = properties.getSectionDimensions().x;
+        int sizeY = properties.getSectionDimensions().y;
+        int sizeZ = properties.getSectionDimensions().z;
+        for (int s = 0; s < data.length; s++) {
+            sections[s] = new TerrainSection(column, s, data[s], pos.x() * sizeX, s * sizeY, pos.z() * sizeZ,
+                    getCubeSize(), terrainMaterial);
+        }
+        column.setData(sections, generated.heightmap());
+        column.setState(ColumnState.GENERATED);
+        // A column read from the save and left unchanged is never written back.
+        column.setNeedsSave(!generated.fromDisk());
+        column.setEdited(generated.edited());
+        column.setGeneratorVersion(generated.fromDisk() ? generated.generatorVersion() : generatorVersion);
+
+        // Neighbors that already have meshes might have been built against older data in this position (it was
+        // unloaded and generated again), so they're rebuilt.
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                ChunkColumn neighbor = columns.get(pos.x() + dx, pos.z() + dz);
+                if (neighbor != null && neighbor != column && neighbor.getState() == ColumnState.READY) {
+                    for (TerrainSection section : neighbor.getSections()) {
+                        markSectionDirty(section, false);
+                    }
+                }
+            }
+        }
+        if (water != null) {
+            wakeColumnWater(column);
+            forEachSpring(column, water::addSpring);
+        }
+        if (waterListener != null) {
+            waterListener.columnLoaded(column);
+        }
+        return column;
+    }
+
+    /**
+     * Told when a point's water changes, and when a column's water arrives.
+     * */
+    public interface WaterListener {
+
+        void waterChanged(int x, int y, int z, int previous, int amount);
+
+        void columnLoaded(ChunkColumn column);
+    }
+
+    private WaterListener waterListener;
+
+    public void setWaterListener(WaterListener waterListener) {
+        this.waterListener = waterListener;
+    }
+
+    /**
+     * Visits a column's springs, in grid coordinates.
+     * */
+    private void forEachSpring(ChunkColumn column, SpringVisitor visitor) {
+        int sizeX = properties.getSectionDimensions().x;
+        int sizeY = properties.getSectionDimensions().y;
+        int sizeZ = properties.getSectionDimensions().z;
+        TerrainSection[] sections = column.getSections();
+        for (int s = 0; s < sections.length; s++) {
+            TerrainChunkData data = sections[s].getData();
+            for (int index : data.getSprings()) {
+                visitor.visit(column.getPos().x() * sizeX + data.indexX(index), s * sizeY + data.indexY(index),
+                        column.getPos().z() * sizeZ + data.indexZ(index));
             }
         }
     }
 
-    @Override
-    public void fixedUpdate(Engine engine, double deltaTime) {
-
+    private interface SpringVisitor {
+        void visit(int x, int y, int z);
     }
 
-    public void loadAllChunks() {
-        for (int x = 0; x < this.worldProperties.getWorldDimensions().x; x++) {
-            for (int y = 0; y < this.worldProperties.getWorldDimensions().y; y++) {
-                for (int z = 0; z < this.worldProperties.getWorldDimensions().z; z++) {
-                    loadChunk(x, y, z);
+    /**
+     * Makes an open point a spring (a source that refills every tick), saved with its column.
+     *
+     * @return False if the point has no data, isn't open, or already is one.
+     * */
+    public boolean addSpring(int gridX, int gridY, int gridZ) {
+        TerrainSection section = getSectionAtGrid(gridX, gridY, gridZ);
+        if (section == null || !isWaterOpen(gridX, gridY, gridZ) || !section.getData().addSpring(
+                properties.localX(gridX), properties.localY(gridY), properties.localZ(gridZ))) {
+            return false;
+        }
+        section.getColumn().setNeedsSave(true);
+        if (water != null) {
+            water.addSpring(gridX, gridY, gridZ);
+        }
+        return true;
+    }
+
+    /**
+     * @return False if the point wasn't a spring.
+     * */
+    public boolean removeSpring(int gridX, int gridY, int gridZ) {
+        TerrainSection section = getSectionAtGrid(gridX, gridY, gridZ);
+        if (section == null || !section.getData().removeSpring(properties.localX(gridX), properties.localY(gridY),
+                properties.localZ(gridZ))) {
+            return false;
+        }
+        section.getColumn().setNeedsSave(true);
+        if (water != null) {
+            water.removeSpring(gridX, gridY, gridZ);
+        }
+        return true;
+    }
+
+    /**
+     * Wakes the water that could move in a column that just loaded, and in its neighbors' faces against it, so water
+     * that was flowing when it was saved, or that meets new space at the border, carries on. Calm water stays asleep;
+     * a section full of water is only checked where it meets something that isn't.
+     * */
+    private void wakeColumnWater(ChunkColumn column) {
+        int sizeX = properties.getSectionDimensions().x;
+        int sizeY = properties.getSectionDimensions().y;
+        int sizeZ = properties.getSectionDimensions().z;
+        int originX = column.getPos().x() * sizeX, originZ = column.getPos().z() * sizeZ;
+        TerrainSection[] sections = column.getSections();
+        for (int s = 0; s < sections.length; s++) {
+            TerrainChunkData data = sections[s].getData();
+            if (data.isDry()) {
+                continue;
+            }
+            boolean uniform = data.isUniformWater();
+            for (int x = 0; x < sizeX; x++) {
+                for (int y = 0; y < sizeY; y++) {
+                    for (int z = 0; z < sizeZ; z++) {
+                        boolean face = x == 0 || y == 0 || z == 0 || x == sizeX - 1 || y == sizeY - 1
+                                || z == sizeZ - 1;
+                        if ((uniform && !face) || data.getWater(x, y, z) == 0) {
+                            continue;
+                        }
+                        int gx = originX + x, gy = s * sizeY + y, gz = originZ + z;
+                        if (!isWaterOpen(gx, gy, gz)) {
+                            // Saved under another iso level: the point is ground now.
+                            water.opacityChanged(gx, gy, gz, true);
+                        } else if (water.couldMove(gx, gy, gz)) {
+                            water.wake(gx, gy, gz);
+                        }
+                    }
+                }
+            }
+        }
+        // The neighbors' points facing this column.
+        int height = properties.getWorldHeight();
+        for (int t = 0; t < Math.max(sizeX, sizeZ); t++) {
+            for (int y = 0; y < height; y++) {
+                if (t < sizeZ) {
+                    wakeIfMovable(originX - 1, y, originZ + t);
+                    wakeIfMovable(originX + sizeX, y, originZ + t);
+                }
+                if (t < sizeX) {
+                    wakeIfMovable(originX + t, y, originZ - 1);
+                    wakeIfMovable(originX + t, y, originZ + sizeZ);
                 }
             }
         }
     }
 
-    public void reloadChunks() {
-        for (MarchingCubeChunk<GridData> chunk : chunks) {
-            chunk.markDirty();
+    private void wakeIfMovable(int x, int y, int z) {
+        if (getWater(x, y, z) > 0 && water.couldMove(x, y, z)) {
+            water.wake(x, y, z);
         }
     }
 
-    public MarchingCubeChunk<GridData> getChunk(int chunkX, int chunkY, int chunkZ) {
-        if (isChunkPosWithinWorld(chunkX, chunkY, chunkZ)) {
-            return chunks.getValue(chunkX, chunkY, chunkZ);
+    /**
+     * Puts a placeholder for a column that is waiting to be generated.
+     * */
+    public ChunkColumn addPlaceholder(ColumnPos pos) {
+        ChunkColumn column = new ChunkColumn(pos);
+        columns.put(column);
+        return column;
+    }
+
+    /**
+     * Removes a column from the world. Its meshes must be released first.
+     * */
+    public ChunkColumn removeColumn(ColumnPos pos) {
+        if (water != null) {
+            // The water's moves are applied at the end of a tick; finish it while the column is still here.
+            water.completeTick();
         }
-        return null;
-    }
-
-    public boolean loadChunk(int chunkX, int chunkY, int chunkZ) {
-        if (isChunkPosWithinWorld(chunkX, chunkY, chunkZ)) {
-
-            // chunk already exists!
-            if (getChunk(chunkX, chunkY, chunkZ) != null)
-                return false;
-
-            Vector3f offset = new Vector3f(chunkX * worldProperties.getChunkDimensions().x,
-                    chunkY * worldProperties.getChunkDimensions().y,
-                    chunkZ * worldProperties.getChunkDimensions().z);
-
-            Grid3i<GridData> gridData = gridBuilder.buildGrid(this, offset,
-                    worldProperties.getChunkDimensions().x, worldProperties.getChunkDimensions().y,
-                    worldProperties.getChunkDimensions().z);
-
-            GridCellMesh gridCellMesh = gridMeshBuilder.initMesh(this, gridData, offset);
-            MarchingCubeChunk<GridData> chunk = new MarchingCubeChunk<>(offset, gridData, gridCellMesh,
-                    getChunkDimensions());
-            this.chunks.setValue(chunk, chunkX, chunkY, chunkZ);
-            return true;
+        ChunkColumn column = columns.remove(pos);
+        if (column != null && water != null && column.hasData()) {
+            forEachSpring(column, water::removeSpring);
         }
-        return false;
+        if (column != null) {
+            column.setWanted(false);
+            column.setState(ColumnState.ABSENT);
+            if (column.hasData()) {
+                for (TerrainSection section : column.getSections()) {
+                    dirtySections.remove(section);
+                    waterDirtySections.remove(section);
+                }
+            }
+            if (lighting != null) {
+                lighting.columnRemoved(column);
+            }
+        }
+        return column;
     }
 
-    public MarchingCubeChunk<GridData> getChunk(Vector3f position) {
-        return getChunk(position.x, position.y, position.z);
+    public ChunkColumn getColumn(int columnX, int columnZ) {
+        return columns.get(columnX, columnZ);
     }
 
-    public void updateNeighborChunks(GridData origin, MarchingCubeChunk<GridData> originChunk, float originX,
-                                     float originY, float originZ) {
-        int radius = 1;
-        for (int x = -radius; x <= radius; x++) {
-            for (int y = -radius; y <= radius; y++) {
-                for (int z = -radius; z <= radius; z++) {
+    public ChunkColumn getColumn(ColumnPos pos) {
+        return columns.get(pos);
+    }
 
-                    // skip origin
-                    if (x == 0 && y == 0 && z == 0)
+    /**
+     * @return The column containing the grid point, or null if none is in the world (in any state).
+     * */
+    public ChunkColumn getColumnAtGrid(int gridX, int gridZ) {
+        return columns.get(properties.sectionX(gridX), properties.sectionZ(gridZ));
+    }
+
+    public Collection<ChunkColumn> getColumns() {
+        return columns.values();
+    }
+
+    public ColumnMap getColumnMap() {
+        return columns;
+    }
+
+    /**
+     * @return The section at section coordinates, or null if it has no data.
+     * */
+    public TerrainSection getSection(int sectionX, int sectionY, int sectionZ) {
+        ChunkColumn column = columns.get(sectionX, sectionZ);
+        return column == null ? null : column.getSection(sectionY);
+    }
+
+    /**
+     * @return The section containing the grid point, or null if it has no data.
+     * */
+    public TerrainSection getSectionAtGrid(int gridX, int gridY, int gridZ) {
+        if (gridY < 0 || gridY >= properties.getWorldHeight()) {
+            return null;
+        }
+        ChunkColumn column = getColumnAtGrid(gridX, gridZ);
+        return column == null ? null : column.getSection(properties.sectionY(gridY));
+    }
+
+    /**
+     * Visits every section with a mesh to draw: those in columns the streamer wants drawn (target
+     * {@link ColumnState#READY}). Columns that drifted out of range keep their meshes for a while, but aren't drawn.
+     * */
+    public void forEachDrawableSection(Consumer<? super Renderable> visitor) {
+        for (ChunkColumn column : columns.values()) {
+            TerrainSection[] sections = column.getSections();
+            if (sections == null || column.getTarget() != ColumnState.READY) {
+                continue;
+            }
+            for (TerrainSection section : sections) {
+                if (section.getMesh() != null) {
+                    visitor.accept(section);
+                }
+            }
+        }
+    }
+
+    /**
+     * Visits every section with a water mesh to draw, in columns the streamer wants drawn.
+     * */
+    public void forEachWaterSection(Consumer<? super TerrainSection> visitor) {
+        for (ChunkColumn column : columns.values()) {
+            TerrainSection[] sections = column.getSections();
+            if (sections == null || column.getTarget() != ColumnState.READY) {
+                continue;
+            }
+            for (TerrainSection section : sections) {
+                if (section.getWaterMesh() != null) {
+                    visitor.accept(section);
+                }
+            }
+        }
+    }
+
+    // --- Grid data
+
+    /**
+     * @return True if the grid point is in a column with data, between the world's bottom and top.
+     * */
+    public boolean isInside(int gridX, int gridY, int gridZ) {
+        return getSectionAtGrid(gridX, gridY, gridZ) != null;
+    }
+
+    /**
+     * @return The density at the grid point; empty space where there is no data.
+     * */
+    public float getDensity(int gridX, int gridY, int gridZ) {
+        TerrainSection section = getSectionAtGrid(gridX, gridY, gridZ);
+        if (section == null) {
+            return outsideDensity(getIsoLevel());
+        }
+        return section.getData().getDensity(properties.localX(gridX), properties.localY(gridY),
+                properties.localZ(gridZ));
+    }
+
+    /**
+     * @return The density of points without data: {@link #OUTSIDE_OFFSET} below the iso level, rounded to what a
+     * section can store, so snapshots ({@link SectionField}) and the live world agree exactly.
+     * */
+    public static float outsideDensity(float isoLevel) {
+        return TerrainChunkData.decodeDensity(TerrainChunkData.encodeDensity(isoLevel - OUTSIDE_OFFSET));
+    }
+
+    /**
+     * Sets the density at a grid point with data, and tells lighting if the point turned solid or empty. Marks no
+     * meshes dirty; see {@link #markDirtyAround}.
+     * */
+    public void setDensity(int gridX, int gridY, int gridZ, float density) {
+        TerrainSection section = getSectionAtGrid(gridX, gridY, gridZ);
+        if (section == null) {
+            return;
+        }
+        int lx = properties.localX(gridX), ly = properties.localY(gridY), lz = properties.localZ(gridZ);
+        TerrainChunkData data = section.getData();
+        boolean wasSolid = data.getDensity(lx, ly, lz) >= getIsoLevel();
+        data.setDensity(lx, ly, lz, density);
+        section.getColumn().markEdited();
+        boolean solid = data.getDensity(lx, ly, lz) >= getIsoLevel();
+        if (water != null && solid != wasSolid) {
+            water.opacityChanged(gridX, gridY, gridZ, solid);
+        }
+        if (lighting != null && solid != wasSolid) {
+            lighting.opacityChanged(gridX, gridY, gridZ, solid);
+        }
+    }
+
+    /**
+     * @return The material id stored at the grid point (also kept while it is empty), or air where there is no data.
+     * */
+    public int getMaterial(int gridX, int gridY, int gridZ) {
+        TerrainSection section = getSectionAtGrid(gridX, gridY, gridZ);
+        if (section == null) {
+            return TerrainChunkData.AIR;
+        }
+        return section.getData().getMaterial(properties.localX(gridX), properties.localY(gridY),
+                properties.localZ(gridZ));
+    }
+
+    /**
+     * @return The material of a solid grid point, falling back to the default material if it has none.
+     * */
+    public int getSolidMaterial(int gridX, int gridY, int gridZ) {
+        int material = getMaterial(gridX, gridY, gridZ);
+        return material == TerrainChunkData.AIR ? defaultMaterial : material;
+    }
+
+    /**
+     * Sets the material at a grid point with data, and tells lighting if a solid point's emission changed. Marks no
+     * meshes dirty; see {@link #markDirtyAround}.
+     * */
+    public void setMaterial(int gridX, int gridY, int gridZ, int material) {
+        TerrainSection section = getSectionAtGrid(gridX, gridY, gridZ);
+        if (section == null) {
+            return;
+        }
+        int lx = properties.localX(gridX), ly = properties.localY(gridY), lz = properties.localZ(gridZ);
+        TerrainChunkData data = section.getData();
+        int old = data.getMaterial(lx, ly, lz);
+        if (old == material) {
+            return;
+        }
+        data.setMaterial(lx, ly, lz, material);
+        section.getColumn().markEdited();
+        if (lighting != null && lighting.getRules().emission(old) != lighting.getRules().emission(material)
+                && data.getDensity(lx, ly, lz) >= getIsoLevel()) {
+            lighting.emissionChanged(gridX, gridY, gridZ);
+        }
+    }
+
+    /**
+     * @return True if the grid point is solid.
+     * */
+    public boolean isSolid(int gridX, int gridY, int gridZ) {
+        return getDensity(gridX, gridY, gridZ) >= getIsoLevel();
+    }
+
+    /**
+     * @return The packed light at the grid point: full sky above the world, {@link LightAccess#ABSENT} where there is
+     * no data (below the world, or in a column without data).
+     * */
+    public int getLight(int gridX, int gridY, int gridZ) {
+        if (gridY >= properties.getWorldHeight()) {
+            ChunkColumn column = getColumnAtGrid(gridX, gridZ);
+            return column != null && column.hasData() ? PackedLight.FULL_SKY : LightAccess.ABSENT;
+        }
+        TerrainSection section = getSectionAtGrid(gridX, gridY, gridZ);
+        if (section == null) {
+            return LightAccess.ABSENT;
+        }
+        return section.getData().getLight(properties.localX(gridX), properties.localY(gridY),
+                properties.localZ(gridZ));
+    }
+
+    /**
+     * Sets the light at a grid point with data, and marks the meshes that read it dirty.
+     * */
+    public void setLight(int gridX, int gridY, int gridZ, int packedLight) {
+        TerrainSection section = getSectionAtGrid(gridX, gridY, gridZ);
+        if (section == null) {
+            return;
+        }
+        int lx = properties.localX(gridX), ly = properties.localY(gridY), lz = properties.localZ(gridZ);
+        TerrainChunkData data = section.getData();
+        if (data.getLight(lx, ly, lz) == packedLight) {
+            return;
+        }
+        data.setLight(lx, ly, lz, packedLight);
+        markSectionDirty(section, true);
+        // Points near a border are also read by the neighbors' meshes.
+        if (lx < 2 || ly < 2 || lz < 2 || lx >= properties.getSectionDimensions().x - 2
+                || ly >= properties.getSectionDimensions().y - 2 || lz >= properties.getSectionDimensions().z - 2) {
+            markDirtyAround(gridX, gridY, gridZ, true);
+        }
+    }
+
+    // --- Water
+
+    /**
+     * @return The water at the grid point, or {@link WaterAccess#ABSENT} where there is no data (or above the world).
+     * */
+    public int getWater(int gridX, int gridY, int gridZ) {
+        TerrainSection section = getSectionAtGrid(gridX, gridY, gridZ);
+        if (section == null) {
+            return WaterAccess.ABSENT;
+        }
+        return section.getData().getWater(properties.localX(gridX), properties.localY(gridY),
+                properties.localZ(gridZ));
+    }
+
+    /**
+     * @return How full the point's cell is, 0 to 1 (compressed water counts as 1); 0 where there is no data.
+     * */
+    public float getWaterFraction(int gridX, int gridY, int gridZ) {
+        int amount = getWater(gridX, gridY, gridZ);
+        return amount <= 0 ? 0F : Math.min(1F, amount / (float) TerrainChunkData.WATER_FULL);
+    }
+
+    /**
+     * @return True if the point can hold water: it has data and is empty.
+     * */
+    public boolean isWaterOpen(int gridX, int gridY, int gridZ) {
+        TerrainSection section = getSectionAtGrid(gridX, gridY, gridZ);
+        return section != null && section.getData().getDensity(properties.localX(gridX), properties.localY(gridY),
+                properties.localZ(gridZ)) < getIsoLevel();
+    }
+
+    /**
+     * Sets the water at a grid point with data, and marks the water meshes that read it dirty. Doesn't wake the
+     * simulation; see {@link WaterSimulation#wakeAround}.
+     * */
+    public void setWater(int gridX, int gridY, int gridZ, int amount) {
+        TerrainSection section = getSectionAtGrid(gridX, gridY, gridZ);
+        if (section == null) {
+            return;
+        }
+        int lx = properties.localX(gridX), ly = properties.localY(gridY), lz = properties.localZ(gridZ);
+        TerrainChunkData data = section.getData();
+        int previous = data.getWater(lx, ly, lz);
+        if (previous == amount) {
+            return;
+        }
+        data.setWater(lx, ly, lz, amount);
+        if (waterListener != null) {
+            waterListener.waterChanged(gridX, gridY, gridZ, previous, amount);
+        }
+        section.getColumn().setNeedsSave(true);
+        markWaterDirtyAround(gridX, gridY, gridZ);
+    }
+
+    /**
+     * Marks the water meshes that read a point dirty: its section's, and its neighbors' if it is near a border.
+     * */
+    public void markWaterDirtyAround(int gridX, int gridY, int gridZ) {
+        TerrainSection section = getSectionAtGrid(gridX, gridY, gridZ);
+        if (section == null) {
+            return;
+        }
+        int lx = properties.localX(gridX), ly = properties.localY(gridY), lz = properties.localZ(gridZ);
+        markWaterDirty(section);
+        // Points near a border are also read by the neighbors' water meshes.
+        if (lx < 2 || ly < 2 || lz < 2 || lx >= properties.getSectionDimensions().x - 2
+                || ly >= properties.getSectionDimensions().y - 2 || lz >= properties.getSectionDimensions().z - 2) {
+            int maxSectionY = properties.getHeightInSections() - 1;
+            for (int sx = properties.sectionX(gridX - 2); sx <= properties.sectionX(gridX + 2); sx++) {
+                for (int sz = properties.sectionZ(gridZ - 2); sz <= properties.sectionZ(gridZ + 2); sz++) {
+                    ChunkColumn column = columns.get(sx, sz);
+                    if (column == null || !column.hasData()) {
                         continue;
-                    MarchingCubeChunk<GridData> neighborChunk = this.getChunk(originX + x, originY + y,
-                            originZ + z);
-
-                    if (!originChunk.equals(neighborChunk)) {
-                        neighborChunk.setDirty(true);
+                    }
+                    int minY = Math.max(0, properties.sectionY(gridY - 2));
+                    int maxY = Math.min(maxSectionY, properties.sectionY(gridY + 2));
+                    for (int sy = minY; sy <= maxY; sy++) {
+                        markWaterDirty(column.getSection(sy));
                     }
                 }
             }
@@ -125,296 +641,283 @@ public class MarchingCubeWorld<GridData extends PointData> implements Updateable
     }
 
     /**
-     * ray-triangle intersection test from
-     * https://www.scratchapixel.com/lessons/3d-basic-rendering/ray-tracing-rendering-a-triangle/ray-triangle-intersection-geometric-solution
-     *
+     * Marks a section's water mesh out of date.
      * */
-    public Vector3f intersectPoint(Vector3f origin, Vector3f direction, float distance, float x, float y, float z) {
-        int chunkX = toChunkX(x);
-        int chunkY = toChunkY(y);
-        int chunkZ = toChunkZ(z);
-
-        MarchingCubeChunk<GridData> chunk = getChunks().getValue(chunkX, chunkY, chunkZ);
-        if (chunk == null) {
-            return null;
+    /**
+     * Notes that water at a point is moving (or recently landed), so its section's water mesh is rebuilt often.
+     * */
+    public void markFlowing(int gridX, int gridY, int gridZ, long untilNanos) {
+        TerrainSection section = getSectionAtGrid(gridX, gridY, gridZ);
+        if (section != null) {
+            section.setFlowingUntilNanos(untilNanos);
         }
-
-        Vector3f offset = chunk.getOffset();
-        GridData gridData = getGridData(x, y, z);
-
-        if (gridData == null) {
-            return null;
-        }
-
-        if (gridData.getIsoValue() >= getIsoLevel()) {
-            return new Vector3f(x, y, z);
-        }
-
-//        List<Vector3f> triangles = new ArrayList<>();
-//        int triangleCount = gridCell.getTriangles(this, triangles);
-//
-//        if (triangleCount > 0) {
-//            return new Vector3f(x, y, z);
-//        }
-//
-//        // TODO fix this ray-triangle intersection!
-//        for (int i = 0; i < triangleCount; i++) {
-//            Vector3f p1 = triangles.get(i * 3).add(offset);
-//            Vector3f p2 = triangles.get(i * 3 + 1).add(offset);
-//            Vector3f p3 = triangles.get(i * 3 + 2).add(offset);
-//            double a, f, u, v;
-//            Vector3f edge1 = new Vector3f(p2).sub(p1);
-//            Vector3f edge2 = new Vector3f(p3).sub(p1);
-//            Vector3f h = new Vector3f(direction).cross(edge2);
-//            a = edge1.dot(h);
-//            if (a > -0.0001D && a < 0.000D) {
-//                continue;
-//            }
-//            f = 1D / a;
-//            Vector3f s = new Vector3f(direction).sub(p1);
-//            u = f * (s.dot(h));
-//            if (u < 0 || u > 1) {
-//                continue;
-//            }
-//            Vector3f q = new Vector3f(s).cross(edge1);
-//            v = f * direction.dot(q);
-//            if (v < 0 || u + v > 1) {
-//                continue;
-//            }
-//            float t = (float) (f * edge2.dot(q));
-//            if (t > 0.0001D) {
-//                return direction.mul(t, new Vector3f()).add(origin);
-//            }
-
-
-
-
-
-//            Vector3f normal = calculateNormal(p1, p2, p3).normalize();
-//
-//            float nDotRayDirection = normal.dot(direction);
-//
-//            // check if ray and triangle plane are parallel?
-//            if (Math.abs(nDotRayDirection) < 0.00001F) {
-//                continue; // they are almost parallel so they don't intersect!
-//            }
-//
-//            // distance
-//            float d = normal.dot(p1);
-//
-//            // t
-//            float t = (normal.dot(origin) + d) / nDotRayDirection;
-//
-//            // if the triangle is behind the ray, then no intersection...
-//            if (t < 0) {
-//                continue;
-//            }
-//
-//            Vector3f point = direction.mul(t, new Vector3f()).add(origin);
-//
-//            Vector3f c = new Vector3f();
-//            Vector3f edge = new Vector3f();
-//            Vector3f vp = new Vector3f();
-//
-//            edge.set(p2).sub(p1);
-//            vp.set(point).sub(p1);
-//            c.set(edge).cross(vp);
-//            if (normal.dot(c) < 0) {
-//                continue;
-//            }
-//
-//            edge.set(p3).sub(p2);
-//            vp.set(point).sub(p2);
-//            c.set(edge).cross(vp);
-//            if (normal.dot(c) < 0) {
-//                continue;
-//            }
-//
-//            edge.set(p1).sub(p3);
-//            vp.set(point).sub(p3);
-//            c.set(edge).cross(vp);
-//            if (normal.dot(c) < 0) {
-//                continue;
-//            }
-//
-//            return point;
-//        }
-
-        // no triangles means an empty chunk position...
-        return null;
     }
 
+    public void markWaterDirty(TerrainSection section) {
+        section.markWaterDirty();
+        if (section.isMeshed()) {
+            waterDirtySections.add(section);
+        }
+    }
+
+    /**
+     * @return Meshed sections whose water mesh is out of date.
+     * */
+    public Set<TerrainSection> getWaterDirtySections() {
+        return waterDirtySections;
+    }
+
+    /**
+     * Intersects a ray with the water surface (where cells are at least half full).
+     *
+     * @return The hit, or null.
+     * */
+    public RaycastResult raycastWater(Vector3f origin, Vector3f direction, float distance) {
+        MarchingCubesRaycaster.Hit hit = MarchingCubesRaycaster.raycast(this::getWaterFraction, (x, y, z) -> 0,
+                getCubeSize(), 0.5F, origin, direction, distance, NormalMode.GRADIENT);
+        return hit == null ? null
+                : new RaycastResult(hit.position(), hit.normal(), hit.cell(), hit.distance(), 0);
+    }
+
+    public WaterSimulation getWater() {
+        return water;
+    }
+
+    /**
+     * Sets the simulation that terrain edits and loading columns report to, or null for still water.
+     * */
+    public void setWater(WaterSimulation water) {
+        this.water = water;
+    }
+
+    // --- Dirty tracking
+
+    /**
+     * Marks every section whose mesh reads the grid point as dirty, as an urgent (edit) rebuild. A section's cells
+     * read the points up to one past its far edge, and its gradients one further on each side, so a point near a
+     * border affects its neighbors.
+     * */
+    public void markDirtyAround(int gridX, int gridY, int gridZ) {
+        markDirtyAround(gridX, gridY, gridZ, true);
+    }
+
+    public void markDirtyAround(int gridX, int gridY, int gridZ, boolean urgent) {
+        int maxSectionY = properties.getHeightInSections() - 1;
+        for (int sx = properties.sectionX(gridX - 2); sx <= properties.sectionX(gridX + 2); sx++) {
+            for (int sz = properties.sectionZ(gridZ - 2); sz <= properties.sectionZ(gridZ + 2); sz++) {
+                ChunkColumn column = columns.get(sx, sz);
+                if (column == null || !column.hasData()) {
+                    continue;
+                }
+                int minY = Math.max(0, properties.sectionY(gridY - 2));
+                int maxY = Math.min(maxSectionY, properties.sectionY(gridY + 2));
+                for (int sy = minY; sy <= maxY; sy++) {
+                    markSectionDirty(column.getSection(sy), urgent);
+                }
+            }
+        }
+    }
+
+    /**
+     * Marks a section's mesh out of date. Sections that haven't been meshed yet are meshed when their column is
+     * ready anyway, so only meshed ones join the dirty set.
+     * */
+    public void markSectionDirty(TerrainSection section, boolean urgent) {
+        section.markDirty(urgent);
+        if (section.isMeshed()) {
+            dirtySections.add(section);
+        }
+    }
+
+    /**
+     * @return The meshed sections that are out of date. The streamer removes sections as it rebuilds them.
+     * */
+    public Set<TerrainSection> getDirtySections() {
+        return dirtySections;
+    }
+
+    /**
+     * Marks every section dirty and relights every column, e.g. after the iso level changes.
+     * */
+    public void reloadChunks() {
+        if (lighting != null) {
+            lighting.relightAll();
+        }
+        for (ChunkColumn column : columns.values()) {
+            if (column.hasData()) {
+                for (TerrainSection section : column.getSections()) {
+                    markSectionDirty(section, false);
+                }
+            }
+        }
+    }
+
+    // --- Coordinates and queries
+
+    /**
+     * @return The grid coordinate containing the world coordinate.
+     * */
+    public int toGrid(float worldCoordinate) {
+        return (int) Math.floor(worldCoordinate / getCubeSize());
+    }
+
+    /**
+     * @return The grid coordinate nearest to the world coordinate.
+     * */
+    public int toNearestGrid(float worldCoordinate) {
+        return Math.round(worldCoordinate / getCubeSize());
+    }
+
+    /**
+     * @return The column X containing a world X coordinate. Likewise for Z.
+     * */
+    public int toColumnX(float worldX) {
+        return properties.sectionX(toGrid(worldX));
+    }
+
+    public int toColumnZ(float worldZ) {
+        return properties.sectionZ(toGrid(worldZ));
+    }
+
+    /**
+     * Intersects a ray with the rendered surface.
+     *
+     * @return The exact hit point, surface normal and material, or null if nothing is hit within the distance.
+     * */
     public RaycastResult raycast(Vector3f origin, Vector3f direction, float distance) {
-        float directionLength = direction.length();
-
-        if (directionLength == 0F)
-            return null;
-
-        float x = Mathf.floor(origin.x - this.getCubeSize() * 0.5F);
-        float y = Mathf.floor(origin.y - this.getCubeSize() * 0.5F);
-        float z = Mathf.floor(origin.z - this.getCubeSize() * 0.5F);
-
-        float stepX = Math.signum(direction.x);
-        float stepY = Math.signum(direction.y);
-        float stepZ = Math.signum(direction.z);
-
-        float tDeltaX = Mathf.abs(1F / direction.x);
-        float tDeltaY = Mathf.abs(1F / direction.y);
-        float tDeltaZ = Mathf.abs(1F / direction.z);
-
-        float xdist = stepX > 0 ? (x + 1 - origin.x) : (origin.x - x);
-        float ydist = stepY > 0 ? (y + 1 - origin.y) : (origin.y - y);
-        float zdist = stepZ > 0 ? (z + 1 - origin.z) : (origin.z - z);
-
-        float tMaxX = tDeltaX * xdist;
-        float tMaxY = tDeltaY * ydist;
-        float tMaxZ = tDeltaZ * zdist;
-
-        Vector3f point = null;
-        Vector3f face = new Vector3f();
-
-        float t = 0F;
-        boolean found = false;
-        while (t < distance) {
-            if ((point = intersectPoint(origin, direction, distance, x, y, z)) != null) {
-                found = true;
-                break;
-            }
-
-            if (tMaxX < tMaxY) {
-                if (tMaxX < tMaxZ) {
-                    x += stepX;
-                    t = tMaxX;
-                    tMaxX += tDeltaX;
-
-                    face.x = -stepX;
-                    face.y = 0;
-                    face.z = 0;
-                } else {
-                    z += stepZ;
-                    t = tMaxZ;
-                    tMaxZ += tDeltaZ;
-
-                    face.x = 0;
-                    face.y = 0;
-                    face.z = -stepZ;
-                }
-            } else {
-                if (tMaxY < tMaxZ) {
-                    y += stepY;
-                    t = tMaxY;
-                    tMaxY += tDeltaY;
-
-                    face.x = 0;
-                    face.y = -stepY;
-                    face.z = 0;
-                } else {
-                    z += stepZ;
-                    t = tMaxZ;
-                    tMaxZ += tDeltaZ;
-
-                    face.x = 0;
-                    face.y = 0;
-                    face.z = -stepZ;
-                }
-            }
-        }
-
-        if (found) {
-            Vector3f hitPosition = new Vector3f(origin);
-            hitPosition.add(direction.x * t, direction.y * t, direction.z * t);
-            return new RaycastResult(point, hitPosition, face);
-        } else {
-            return null;
-        }
+        MarchingCubesRaycaster.Hit hit = MarchingCubesRaycaster.raycast(this::getDensity, this::getSolidMaterial,
+                getCubeSize(), getIsoLevel(), origin, direction, distance, raycastNormalMode);
+        return hit == null ? null
+                : new RaycastResult(hit.position(), hit.normal(), hit.cell(), hit.distance(), hit.material());
     }
 
-    public boolean isEdgeCell(float x, float y, float z, MarchingCubeChunk<GridData> chunk) {
-        Vector3f offset = chunk.getOffset();
-        int gridX = (int) (x - offset.x);
-        int gridY = (int) (y - offset.y);
-        int gridZ = (int) (z - offset.z);
-        return gridX <= 0 || gridX >= getChunkDimensions().x - 1
-                || gridY <= 0 || gridY >= getChunkDimensions().y - 1
-                || gridZ <= 0 || gridZ >= getChunkDimensions().z - 1;
+    /**
+     * Sets how raycast normals are computed; match the mesh builder's normal mode so they agree with the shading.
+     * */
+    public void setRaycastNormalMode(NormalMode raycastNormalMode) {
+        this.raycastNormalMode = raycastNormalMode;
     }
 
-    public MarchingCubeChunk<GridData> getChunk(float x, float y, float z) {
-        int chunkX = toChunkX(x);
-        int chunkY = toChunkY(y);
-        int chunkZ = toChunkZ(z);
-        return chunks.getValue(chunkX, chunkY, chunkZ);
+    // --- Settings
+
+    public WorldLighting getLighting() {
+        return lighting;
     }
 
-    public GridData getGridData(Vector3f position) {
-        return getGridData(position.x, position.y, position.z);
+    /**
+     * Sets the lighting that light changes go through, or null for none (every point stays at its generated light,
+     * which is none). Set it before loading columns.
+     * */
+    public void setLighting(WorldLighting lighting) {
+        this.lighting = lighting;
     }
 
-    public GridData getGridData(float x, float y, float z) {
-        return getGridData(x, y, z, getChunk(x, y, z));
+    /**
+     * @return The lighting rules columns are generated with, or null without lighting.
+     * */
+    public LightingRules getLightingRules() {
+        return lighting == null ? null : lighting.getRules();
     }
 
-    public GridData getGridData(Vector3f position, MarchingCubeChunk<GridData> chunk) {
-        return getGridData(position.x, position.y, position.z, chunk);
+    public ColumnGenerator getColumnGenerator() {
+        return columnGenerator;
     }
 
-    public GridData getGridData(float x, float y, float z, MarchingCubeChunk<GridData> chunk) {
-        if (chunk == null) {
-            return null;
-        }
-
-        Vector3f offset = chunk.getOffset();
-        GridData gridData = chunk.getGridData(
-                (int) (x - offset.x),
-                (int) (y - offset.y),
-                (int) (z - offset.z));
-
-        return gridData;
+    public Material getTerrainMaterial() {
+        return terrainMaterial;
     }
 
-    public int toChunkX(float x) {
-        return ((int) x) >> worldProperties.getWidthBitshift();
+    /**
+     * Sets the material sections are drawn with. Applies to sections loaded afterwards.
+     * */
+    public void setTerrainMaterial(Material terrainMaterial) {
+        this.terrainMaterial = terrainMaterial;
     }
 
-    public int toChunkY(float y) {
-        return ((int) y) >> worldProperties.getHeightBitshift();
+    public int getDefaultMaterial() {
+        return defaultMaterial;
     }
 
-    public int toChunkZ(float z) {
-        return ((int) z) >> worldProperties.getDepthBitshift();
+    /**
+     * Sets the material used for solid points that have none.
+     * */
+    public void setDefaultMaterial(int defaultMaterial) {
+        this.defaultMaterial = defaultMaterial;
     }
 
-    public boolean isChunkPosWithinWorld(int chunkX, int chunkY, int chunkZ) {
-        return chunkX >= 0 && chunkX < worldProperties.getWorldDimensions().x
-                && chunkY >= 0 && chunkY < worldProperties.getWorldDimensions().y
-                && chunkZ >= 0 && chunkZ < worldProperties.getWorldDimensions().z;
+    public int getGeneratorVersion() {
+        return generatorVersion;
+    }
+
+    /**
+     * Sets the version of the generator new columns are generated with (see
+     * {@link com.branwilliams.cubes.save.GeneratorSettings#version()}).
+     * */
+    public void setGeneratorVersion(int generatorVersion) {
+        this.generatorVersion = generatorVersion;
     }
 
     public float getCubeSize() {
-        return worldProperties.getCubeSize();
+        return properties.getCubeSize();
     }
 
-    public Grid3i<MarchingCubeChunk<GridData>> getChunks() {
-        return chunks;
-    }
-
-    public Vector3i getWorldDimensions() {
-        return worldProperties.getWorldDimensions();
-    }
-
-    public Vector3i getChunkDimensions() {
-        return worldProperties.getChunkDimensions();
+    public org.joml.Vector3i getSectionDimensions() {
+        return properties.getSectionDimensions();
     }
 
     public float getIsoLevel() {
-        return worldProperties.getIsoLevel();
+        return properties.getIsoLevel();
     }
 
     public void setIsoLevel(float isoLevel) {
-        worldProperties.setIsoLevel(isoLevel);
+        float previous = properties.getIsoLevel();
+        properties.setIsoLevel(isoLevel);
+        if (lighting != null) {
+            lighting.setIsoLevel(isoLevel);
+        }
+        if (water != null && previous != isoLevel) {
+            waterIsoPass(previous, isoLevel);
+        }
+    }
+
+    /**
+     * Tells the water about every point whose openness flipped with an iso change: points that turned solid push
+     * their water out, as an edit would, and points that opened wake the water around them.
+     * */
+    private void waterIsoPass(float previous, float current) {
+        int sizeX = properties.getSectionDimensions().x;
+        int sizeY = properties.getSectionDimensions().y;
+        int sizeZ = properties.getSectionDimensions().z;
+        for (ChunkColumn column : columns.values()) {
+            if (!column.hasData()) {
+                continue;
+            }
+            int originX = column.getPos().x() * sizeX, originZ = column.getPos().z() * sizeZ;
+            TerrainSection[] sections = column.getSections();
+            for (int s = 0; s < sections.length; s++) {
+                TerrainChunkData data = sections[s].getData();
+                for (int x = 0; x < sizeX; x++) {
+                    for (int y = 0; y < sizeY; y++) {
+                        for (int z = 0; z < sizeZ; z++) {
+                            float density = data.getDensity(x, y, z);
+                            boolean wasOpen = density < previous, open = density < current;
+                            if (wasOpen == open) {
+                                continue;
+                            }
+                            int gx = originX + x, gy = s * sizeY + y, gz = originZ + z;
+                            if (!open && data.getWater(x, y, z) > 0) {
+                                water.opacityChanged(gx, gy, gz, true);
+                            } else if (open) {
+                                water.wakeAround(gx, gy, gz);
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     public WorldProperties getWorldProperties() {
-        return worldProperties;
+        return properties;
     }
 }

@@ -52,6 +52,12 @@ public abstract class Component extends BasicWidget {
     private boolean visible = true;
 
     /**
+     * The share of remaining space this component takes within a {@link com.branwilliams.bundi.gui.api.layouts.FlexLayout}.
+     * Components with no weight keep their own size.
+     * */
+    private float layoutWeight = 0F;
+
+    /**
      * This is the minimum width this component should have.
      * */
     private int minimumWidth;
@@ -220,6 +226,30 @@ public abstract class Component extends BasicWidget {
 
     public void setFont(FontData font) {
         this.font = font;
+    }
+
+    /**
+     * @return True if this component is currently drawn above every other component, such as an expanded dropdown.
+     * Overlays are rendered last.
+     * */
+    public boolean isOverlay() {
+        return false;
+    }
+
+    /**
+     * @return True if an overlay within this component covers the given point. Overlays receive the hover before
+     * anything beneath them.
+     * */
+    public boolean isOverlayAt(int x, int y) {
+        return false;
+    }
+
+    public float getLayoutWeight() {
+        return layoutWeight;
+    }
+
+    public void setLayoutWeight(float layoutWeight) {
+        this.layoutWeight = Math.max(0F, layoutWeight);
     }
 
     public boolean isVisible() {

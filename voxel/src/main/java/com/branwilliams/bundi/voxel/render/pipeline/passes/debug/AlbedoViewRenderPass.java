@@ -1,0 +1,68 @@
+package com.branwilliams.bundi.voxel.render.pipeline.passes.debug;
+
+import com.branwilliams.bundi.engine.core.Engine;
+import com.branwilliams.bundi.engine.core.pipeline.InitializationException;
+import com.branwilliams.bundi.engine.core.pipeline.RenderPass;
+import com.branwilliams.bundi.engine.core.window.Window;
+import com.branwilliams.bundi.engine.shader.Camera;
+import com.branwilliams.bundi.engine.shader.ShaderInitializationException;
+import com.branwilliams.bundi.engine.shader.ShaderUniformException;
+import com.branwilliams.bundi.engine.shader.Transformable;
+import com.branwilliams.bundi.engine.shader.dynamic.DynamicShaderProgram;
+import com.branwilliams.bundi.engine.shader.dynamic.DynamicVAO;
+import com.branwilliams.bundi.engine.shader.dynamic.VertexFormat;
+import com.branwilliams.bundi.engine.texture.Texture;
+import com.branwilliams.bundi.voxel.render.pipeline.VoxelRenderContext;
+
+import java.util.function.Supplier;
+
+import static org.lwjgl.opengl.GL11.*;
+
+/**
+ * Created by Brandon Williams on 9/27/2018.
+ */
+public class AlbedoViewRenderPass extends RenderPass<VoxelRenderContext> {
+
+    private Supplier<Camera> camera;
+
+    private DynamicShaderProgram shaderProgram;
+
+    private DynamicVAO dynamicVAO;
+
+    public AlbedoViewRenderPass(Supplier<Camera> camera) {
+        this.camera = camera;
+    }
+
+    @Override
+    public void init(VoxelRenderContext renderContext, Engine engine, Window window) throws InitializationException {
+        try {
+            this.shaderProgram = new DynamicShaderProgram(VertexFormat.POSITION_UV);
+        } catch (ShaderUniformException | ShaderInitializationException e) {
+            System.err.println("Unable to create dynamic shader program!");
+            throw new InitializationException(e);
+        }
+
+        this.dynamicVAO = new DynamicVAO(VertexFormat.POSITION_UV);
+        this.dynamicVAO.begin();
+        this.dynamicVAO.addRect(0, 108 * 5, 192 * 5, 108 * 10, 0, 1, 1, 0);
+        this.dynamicVAO.compile();
+    }
+
+    @Override
+    public void render(VoxelRenderContext renderContext, Engine engine, Window window, double deltaTime) {
+        glDisable(GL_DEPTH_TEST);
+        glDepthMask(false);
+
+        this.shaderProgram.bind();
+        this.shaderProgram.setProjectionMatrix(renderContext.getOrthoProjection());
+        this.shaderProgram.setModelMatrix(Transformable.empty());
+
+        renderContext.getGBuffer().getAlbedo().bind();
+        dynamicVAO.draw();
+        Texture.unbind(renderContext.getGBuffer().getAlbedo());
+
+        glEnable(GL_DEPTH_TEST);
+        glDepthMask(true);
+    }
+
+}

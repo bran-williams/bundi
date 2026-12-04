@@ -1,0 +1,52 @@
+<UI>
+    <Import res="cubes/ui/backdrop.xml" backdropOpacity="0%"/>
+
+    <Container tag="create_panel" x="22%" y="14%" width="56%" height="72%" color="#14202b" opacity="92%"
+               autolayout="true" uselayoutsize="false">
+        <FlexLayout vertical="true" padding="20" componentpadding="10"/>
+
+        <Label text="Create a World" height="56" color="#ffffff" alignment="center" valign="center" style="shadow">
+            <FontData font="Arial" size="40" style="bold"/>
+        </Label>
+
+        <Label text="World name" height="28" color="#9fb3c8" valign="bottom">
+            <FontData font="Arial" size="20" style="bold"/>
+        </Label>
+        <TextField tag="name_field" height="40" text="{{ name }}" defaulttext="New World" maxlength="48"
+                   focused="true">
+            <FontData font="Arial" size="22" style="plain"/>
+        </TextField>
+
+        <Label text="Seed" height="28" color="#9fb3c8" valign="bottom">
+            <FontData font="Arial" size="20" style="bold"/>
+        </Label>
+        <TextField tag="seed_field" height="40" text="{{ seed }}" defaulttext="Leave empty for a random seed"
+                   maxlength="64">
+            <FontData font="Arial" size="22" style="plain"/>
+        </TextField>
+        <Label text="A number is used as it is; any other text is turned into a number." height="22"
+               color="#6f8296">
+            <FontData font="Arial" size="16" style="plain"/>
+        </Label>
+
+        <Container weight="1" opacity="0%" uselayoutsize="false"/>
+
+        <Label tag="status_label" text="{{ status }}" height="24" color="#ffb4a2" alignment="center" valign="center">
+            <FontData font="Arial" size="18" style="plain"/>
+        </Label>
+
+        <Container tag="create_actions" height="52" opacity="0%" autolayout="true" uselayoutsize="false">
+            <FlexLayout vertical="false" componentpadding="10"/>
+            <Button tag="create_button" weight="1" color="#3f7d4f">
+                <Label text="Create and Play" height="52" color="#ffffff" alignment="center" valign="center">
+                    <FontData font="Arial" size="22" style="bold"/>
+                </Label>
+            </Button>
+            <Button tag="cancel_button" weight="1" color="#4b5d6e">
+                <Label text="Cancel" height="52" color="#ffffff" alignment="center" valign="center">
+                    <FontData font="Arial" size="22" style="bold"/>
+                </Label>
+            </Button>
+        </Container>
+    </Container>
+</UI>

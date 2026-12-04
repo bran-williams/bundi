@@ -6,10 +6,8 @@ import com.branwilliams.bundi.engine.shader.Transformable;
 import com.branwilliams.bundi.engine.shader.Transformation;
 import com.branwilliams.bundi.engine.shader.dynamic.VertexElement;
 import com.branwilliams.bundi.engine.shader.dynamic.VertexElements;
-import com.branwilliams.bundi.engine.shader.dynamic.VertexFormat;
 import com.branwilliams.bundi.engine.util.Timer;
 import com.branwilliams.bundi.voxel.VoxelConstants;
-import com.branwilliams.bundi.voxel.render.mesh.builder.ChunkMeshVertex;
 import com.branwilliams.bundi.voxel.util.Easings;
 import com.branwilliams.bundi.voxel.world.chunk.VoxelChunk;
 import org.slf4j.Logger;
@@ -19,17 +17,13 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 import static com.branwilliams.bundi.engine.util.MeshUtils.*;
+import static org.lwjgl.opengl.GL15.GL_DYNAMIC_DRAW;
 
 /**
  * @author Brandon
  * @since August 13, 2019
  */
 public class ChunkMesh implements Destructible {
-
-    private static final VertexElement POS_LIGHT = new PositionLightVertexElement();
-
-    public static final VertexFormat<VertexElement> CHUNK_VERTEX_FORMAT = new VertexFormat<>(POS_LIGHT,
-            VertexElements.UV, VertexElements.NORMAL, VertexElements.TANGENT);
 
     private final Logger log = LoggerFactory.getLogger(getClass());
 
@@ -69,39 +63,39 @@ public class ChunkMesh implements Destructible {
     private void initializeSolidMesh() {
         int vertexCount = 8 * 6;
         this.solidMesh.bind();
-        this.solidMesh.setVertexFormat(CHUNK_VERTEX_FORMAT);
-        this.solidMesh.initializeAttribute(0, 4, vertexCount * 4);
-        this.solidMesh.initializeAttribute(1, 2, vertexCount * 2);
-        this.solidMesh.initializeAttribute(2, 3, vertexCount * 3);
-        this.solidMesh.initializeAttribute(3, 3, vertexCount * 3);
+        this.solidMesh.setVertexFormat(VoxelConstants.CHUNK_VERTEX_FORMAT);
+        this.solidMesh.initializeAttribute(0, 4, vertexCount * 4, GL_DYNAMIC_DRAW);
+        this.solidMesh.initializeAttribute(1, 2, vertexCount * 2, GL_DYNAMIC_DRAW);
+        this.solidMesh.initializeAttribute(2, 3, vertexCount * 3, GL_DYNAMIC_DRAW);
+        this.solidMesh.initializeAttribute(3, 3, vertexCount * 3, GL_DYNAMIC_DRAW);
         this.solidMesh.unbind();
     }
 
-    public synchronized void setMeshData(List<ChunkMeshVertex> vertices, List<Integer> indices) {
+    public void setMeshData(List<ChunkMeshVertex> vertices, List<Integer> indices) {
         this.vertices = vertices;
         this.indices = indices;
     }
 
-    public synchronized void loadMeshData() {
+    public void loadMeshData() {
         if (this.vertices == null || this.indices == null) {
-            log.info("Unable to load mesh data: No vertices or indices set.");
+            log.info("Unable to load chunk mesh data: No vertices or indices set.");
             return;
         }
 
         this.solidMesh.bind();
         this.solidMesh.storeAttribute(0,
                 toArray4f(vertices.stream().map((v) -> v.vertex).collect(Collectors.toList())),
-                POS_LIGHT.getSize());
+                VoxelConstants.POS_LIGHT.getSize(), GL_DYNAMIC_DRAW);
         this.solidMesh.storeAttribute(1,
                 toArray2f(vertices.stream().map((v) -> v.uv).collect(Collectors.toList())),
-                VertexElements.UV.getSize());
+                VertexElements.UV.getSize(), GL_DYNAMIC_DRAW);
         this.solidMesh.storeAttribute(2,
                 toArray3f(vertices.stream().map((v) -> v.normal).collect(Collectors.toList())),
-                VertexElements.NORMAL.getSize());
+                VertexElements.NORMAL.getSize(), GL_DYNAMIC_DRAW);
         this.solidMesh.storeAttribute(3,
                 toArray3f(vertices.stream().map((v) -> v.tangent).collect(Collectors.toList())),
-                VertexElements.TANGENT.getSize());
-        this.solidMesh.storeIndices(toArrayi(indices));
+                VertexElements.TANGENT.getSize(), GL_DYNAMIC_DRAW);
+        this.solidMesh.storeIndices(toArrayi(indices), GL_DYNAMIC_DRAW);
         this.solidMesh.unbind();
 
         this.vertices = null;
@@ -199,24 +193,4 @@ public class ChunkMesh implements Destructible {
         solidMesh.destroy();
     }
 
-    /**
-     * This {@link VertexElement} is a vec4 with a 3d position in the xyz and a 'light' value in the w.
-     * */
-    private static class PositionLightVertexElement implements VertexElement {
-
-        @Override
-        public int getSize() {
-            return 4;
-        }
-
-        @Override
-        public String getType() {
-            return "vec4";
-        }
-
-        @Override
-        public String getVariableName() {
-            return "pos";
-        }
-    }
 }

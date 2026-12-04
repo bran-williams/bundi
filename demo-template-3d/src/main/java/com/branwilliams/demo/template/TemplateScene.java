@@ -39,9 +39,9 @@ public class TemplateScene extends AbstractScene {
         RenderContext renderContext = new RenderContext(worldProjection);
 
         RenderPipeline<RenderContext> renderPipeline = new RenderPipeline<>(renderContext);
-        renderPipeline.addLast(new EnableWireframeRenderPass(this::isWireframe));
+        renderPipeline.addLast(new EnableWireframeRenderPass<>(this::isWireframe));
         // Add render passes here.
-        renderPipeline.addLast(new DisableWireframeRenderPass(this::isWireframe));
+        renderPipeline.addLast(new DisableWireframeRenderPass<>(this::isWireframe));
         TemplateRenderer<RenderContext> renderer = new TemplateRenderer<>(this, renderPipeline);
         setRenderer(renderer);
     }

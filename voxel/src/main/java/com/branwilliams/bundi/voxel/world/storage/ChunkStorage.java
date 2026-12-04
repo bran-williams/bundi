@@ -3,12 +3,16 @@ package com.branwilliams.bundi.voxel.world.storage;
 import com.branwilliams.bundi.engine.util.Mathf;
 import com.branwilliams.bundi.voxel.VoxelConstants;
 import com.branwilliams.bundi.voxel.math.AABB;
+import com.branwilliams.bundi.voxel.util.LightUtils;
 import com.branwilliams.bundi.voxel.voxels.Voxel;
 import com.branwilliams.bundi.voxel.voxels.VoxelFace;
+import com.branwilliams.bundi.voxel.voxels.VoxelRegistry;
 import com.branwilliams.bundi.voxel.voxels.Voxels;
 import com.branwilliams.bundi.voxel.world.chunk.ChunkPos;
 import com.branwilliams.bundi.voxel.world.chunk.VoxelChunk;
 import org.joml.Vector3f;
+
+import static com.branwilliams.bundi.voxel.VoxelConstants.ZERO_LIGHT;
 
 /**
  * @author Brandon
@@ -40,6 +44,11 @@ public interface ChunkStorage {
      * @return All loaded chunks within this chunk storage.
      * */
     Iterable<VoxelChunk> getLoadedChunks();
+
+    /**
+     * @return The voxel registry used by this chunk storage.
+     * */
+    VoxelRegistry getVoxelRegistry();
 
     /**
      * @return True if the voxel chunk is already loaded.
@@ -147,35 +156,40 @@ public interface ChunkStorage {
 
         if (chunk != null) {
             // Take the last 4 bits (15 decimal = 1111 binary)
-            return chunk.getVoxel(ChunkPos.toKernelX(x), y, ChunkPos.toKernelX(z));
+            return getVoxelRegistry().getVoxel(chunk.getVoxel(ChunkPos.toKernelX(x), y, ChunkPos.toKernelX(z)));
         } else {
             return Voxels.air;
         }
     }
 
-    default void setVoxelAtPosition(Voxel voxel, Vector3f position) {
-        setVoxelAtPosition(voxel, position.x, position.y, position.z);
+    /**
+     * Sets the voxel in this
+     * */
+    default boolean setVoxelAtPosition(Voxel voxel, Vector3f position) {
+        return setVoxelAtPosition(voxel, position.x, position.y, position.z);
     }
 
-    default void setVoxelAtPosition(Voxel voxel, float x, float y, float z) {
-        setVoxelAtPosition(voxel, Mathf.floor(x), Mathf.floor(y), Mathf.floor(z));
+    default boolean setVoxelAtPosition(Voxel voxel, float x, float y, float z) {
+        return setVoxelAtPosition(voxel, Mathf.floor(x), Mathf.floor(y), Mathf.floor(z));
     }
 
     /**
      *
      * */
-    default void setVoxelAtPosition(Voxel voxel, int x, int y, int z) {
+    default boolean setVoxelAtPosition(Voxel voxel, int x, int y, int z) {
         VoxelChunk chunk = getChunkAtPosition(x, z);
+        boolean set = false;
 
         if (chunk != null) {
             // Take the last 4 bits (15 decimal = 1111 binary)
             int kernelX = ChunkPos.toKernelX(x);
             int kernelZ = ChunkPos.toKernelZ(z);
 
-            if (chunk.setVoxel(voxel, kernelX, y, kernelZ)) {
+            if (set = chunk.setVoxel(getVoxelRegistry().getUniqueId(voxel), kernelX, y, kernelZ)) {
                 markNeighborChunksDirty(kernelX, kernelZ, chunk.chunkPos.getX(), chunk.chunkPos.getZ());
             }
         }
+        return set;
     }
 
     /**
@@ -214,15 +228,28 @@ public interface ChunkStorage {
     }
 
     default int findBrightestNeighbor(float x, float y, float z) {
-        int brightest = 0;
-        brightest = Math.max(brightest, getLightAtPosition(x + 1, y, z));
-        brightest = Math.max(brightest, getLightAtPosition(x - 1, y, z));
+        int brightest = ZERO_LIGHT;
+        brightest = LightUtils.maxLight(brightest, getLightAtPosition(x + 1, y, z));
+        brightest = LightUtils.maxLight(brightest, getLightAtPosition(x - 1, y, z));
 
-        brightest = Math.max(brightest, getLightAtPosition(x, y + 1, z));
-        brightest = Math.max(brightest, getLightAtPosition(x, y - 1, z));
+        brightest = LightUtils.maxLight(brightest, getLightAtPosition(x, y + 1, z));
+        brightest = LightUtils.maxLight(brightest, getLightAtPosition(x, y - 1, z));
 
-        brightest = Math.max(brightest, getLightAtPosition(x, y, z + 1));
-        brightest = Math.max(brightest, getLightAtPosition(x, y, z - 1));
+        brightest = LightUtils.maxLight(brightest, getLightAtPosition(x, y, z + 1));
+        brightest = LightUtils.maxLight(brightest, getLightAtPosition(x, y, z - 1));
+        return brightest;
+    }
+
+    default int findBrightestNeighborSun(float x, float y, float z) {
+        int brightest = ZERO_LIGHT;
+        brightest = Math.max(brightest, LightUtils.unpackSun(getLightAtPosition(x + 1, y, z)));
+        brightest = Math.max(brightest, LightUtils.unpackSun(getLightAtPosition(x - 1, y, z)));
+
+        brightest = Math.max(brightest, LightUtils.unpackSun(getLightAtPosition(x, y + 1, z)));
+        brightest = Math.max(brightest, LightUtils.unpackSun(getLightAtPosition(x, y - 1, z)));
+
+        brightest = Math.max(brightest, LightUtils.unpackSun(getLightAtPosition(x, y, z + 1)));
+        brightest = Math.max(brightest, LightUtils.unpackSun(getLightAtPosition(x, y, z - 1)));
         return brightest;
     }
 

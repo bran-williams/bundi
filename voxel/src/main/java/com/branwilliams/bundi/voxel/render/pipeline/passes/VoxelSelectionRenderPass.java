@@ -11,7 +11,7 @@ import com.branwilliams.bundi.engine.shader.dynamic.DynamicVAO;
 import com.branwilliams.bundi.engine.shader.dynamic.VertexFormat;
 import com.branwilliams.bundi.voxel.math.AABB;
 import com.branwilliams.bundi.voxel.math.RaycastResult;
-import com.branwilliams.bundi.voxel.scene.VoxelScene;
+import com.branwilliams.bundi.voxel.scene.VoxelPlayGameScene;
 import com.branwilliams.bundi.voxel.render.pipeline.VoxelRenderContext;
 import com.branwilliams.bundi.voxel.voxels.Voxel;
 import org.joml.Vector3f;
@@ -28,13 +28,13 @@ public class VoxelSelectionRenderPass extends RenderPass<VoxelRenderContext> {
     private Vector4f SELECTION_OUTLINE_COLOR = new Vector4f(0F, 0F, 0F, 1F);
     private Vector4f DIRECTION_VECTOR_COLOR = new Vector4f(0F, 1F, 0F, 1F);
 
-    private final VoxelScene scene;
+    private final VoxelPlayGameScene scene;
 
     private DynamicShaderProgram shaderProgram;
 
     private DynamicVAO dynamicVAO;
 
-    public VoxelSelectionRenderPass(VoxelScene scene) {
+    public VoxelSelectionRenderPass(VoxelPlayGameScene scene) {
         this.scene = scene;
     }
 

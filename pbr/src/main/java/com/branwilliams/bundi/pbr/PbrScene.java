@@ -1,5 +1,6 @@
 package com.branwilliams.bundi.pbr;
 
+import com.branwilliams.bundi.engine.util.Mathf;
 import com.branwilliams.bundi.engine.core.AbstractScene;
 import com.branwilliams.bundi.engine.core.Engine;
 import com.branwilliams.bundi.engine.core.window.KeyListener;
@@ -11,7 +12,9 @@ import com.branwilliams.bundi.engine.model.Model;
 import com.branwilliams.bundi.engine.shader.*;
 import com.branwilliams.bundi.engine.shader.dynamic.VertexFormat;
 import com.branwilliams.bundi.engine.skybox.Skybox;
-import com.branwilliams.bundi.engine.skybox.SkyboxRenderPass;
+import com.branwilliams.bundi.pbr.pipeline.passes.PbrLightRenderPass;
+import com.branwilliams.bundi.engine.core.pipeline.passes.FullscreenSkyRenderPass;
+import com.branwilliams.bundi.pbr.pipeline.PbrRenderContext;
 import com.branwilliams.bundi.engine.texture.CubeMapTexture;
 import com.branwilliams.bundi.engine.texture.TextureLoader;
 import com.branwilliams.bundi.engine.util.IOUtils;
@@ -44,7 +47,8 @@ public class PbrScene extends AbstractScene {
             "pbr/bamboo.json",
             "pbr/fabric5.json",
             "pbr/metal_rust.json",
-            "pbr/rustediron.json"
+            "pbr/rustediron.json",
+            "pbr/grass005.json"
     };
 
     private final float exposure = 1F;
@@ -65,6 +69,8 @@ public class PbrScene extends AbstractScene {
 
     @Override
     public void init(Engine engine, Window window) throws Exception {
+        super.init(engine, window);
+
         assetDirectory = engine.getContext().getAssetDirectory();
 
         es.addSystem(new TransformationRotationSystem(this, this::getObjectTransformable, 0.16F));
@@ -73,7 +79,9 @@ public class PbrScene extends AbstractScene {
         Projection worldProjection = new Projection(window, 70, 0.01F, 1000F);
         PbrRenderPipeline renderPipeline = new PbrRenderPipeline(this, this::getCamera, this::getExposure,
                 worldProjection);
-        renderPipeline.addFirst(new SkyboxRenderPass<>(this::getCamera, this::getSkybox));
+        // The sky fills the background of the scene buffer after lighting, so it is tonemapped with the scene.
+        renderPipeline.addAfter(PbrLightRenderPass.class, new FullscreenSkyRenderPass<PbrRenderContext>(
+                this::getCamera, this::getSkybox, PbrRenderContext::getSceneBuffer, true));
         renderPipeline.addLast(new PbrDebugRenderPass(this));
         PbrRenderer renderer = new PbrRenderer(this, renderPipeline);
         setRenderer(renderer);
@@ -91,12 +99,12 @@ public class PbrScene extends AbstractScene {
 
 
             sphereEntity = es.entity("sphere").component(
-                    new Transformation().position(objectPosition).rotateFromEuler(90F, 0F, 0F)
+                    new Transformation().position(objectPosition).rotateFromEuler(Mathf.toRadians(90F), 0F, 0F)
             ).build();
 
             loadMaterial();
 
-            CubeMapTexture skyboxTexture = textureLoader.loadCubeMapTexture("assets/ame.csv");
+            CubeMapTexture skyboxTexture = textureLoader.loadCubeMapTexture("assets/ame.csv", true);
             skybox = new Skybox(500, new Material(skyboxTexture));
         } catch (IOException e) {
             e.printStackTrace();
@@ -106,23 +114,22 @@ public class PbrScene extends AbstractScene {
                 new PointLight(new Vector3f(cameraPosition))
         ).build();
 
-//        es.entity("light2").component(
-//                new PointLight(new Vector3f(cameraPosition).add(-2F, 0F, -2F), new Vector3f(1F, 0F, 0F))
-//        ).build();
-//
-//        es.entity("light3").component(
-//                new PointLight(new Vector3f(cameraPosition).add(2F, 0F, -2F), new Vector3f(0F, 1F, 0F))
-//        ).build();
-//
-//        es.entity("light4").component(
-//                new PointLight(new Vector3f(cameraPosition).add(0F, 2F, -2F), new Vector3f(0F, 0F, 1F))
-//        ).build();
+        es.entity("light2").component(
+                new PointLight(new Vector3f(cameraPosition).add(-2F, 0F, -2F), new Vector3f(1F, 0F, 0F), 1F)
+        ).build();
+
+        es.entity("light3").component(
+                new PointLight(new Vector3f(cameraPosition).add(2F, 0F, -2F), new Vector3f(0F, 1F, 0F), 1F)
+        ).build();
+
+        es.entity("light4").component(
+                new PointLight(new Vector3f(cameraPosition).add(0F, 2F, -2F), new Vector3f(0F, 0F, 1F), 1F)
+        ).build();
 
     }
 
     @Override
     public void pause(Engine engine) {
-
     }
 
     @Override

@@ -31,7 +31,10 @@ public class ComboBoxRenderer extends AbstractComponentRenderer<ComboBox> {
 
         Color comboBoxColor = getColorWithEffects(toolbox.get(COLOR_DEFAULT), highlight, !comboBox.isExpanded() && comboBox.isHovered() && mouseDown);
         shapeRenderer.drawRect(comboBox.getArea(), comboBoxColor);
-        fontRenderer.drawString(comboBox.getFont(), comboBox.getSelectedItem().toString(), comboBox.getX() + 3, comboBox.getY() + 1, toolbox.<Color>get(COLOR_ENABLED_TEXT).getRGB());
+        Object selectedItem = comboBox.getSelectedItem();
+        if (selectedItem != null) {
+            fontRenderer.drawString(comboBox.getFont(), selectedItem.toString(), comboBox.getX() + 3, comboBox.getY() + 1, toolbox.<Color>get(COLOR_ENABLED_TEXT).getRGB());
+        }
 
         Color arrowColor = toolbox.get(highlight ? COLOR_ENABLED_TEXT : COLOR_DISABLED_TEXT);
         int arrowSize = (int) (comboBox.getItemHeight() * 0.5F);

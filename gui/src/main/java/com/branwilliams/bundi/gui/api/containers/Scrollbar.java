@@ -147,6 +147,13 @@ public class Scrollbar {
     /**
      * @return The offset used for rendering and calculating the inside area.
      * */
+    public void setScrollOffset(int offset) {
+        this.scrollOffset = offset;
+    }
+
+    /**
+     * @return The offset used for rendering and calculating the inside area.
+     * */
     public int getScrollOffset() {
         return has() ? scrollOffset : 0;
     }

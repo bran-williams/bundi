@@ -1,5 +1,7 @@
 package com.branwilliams.bundi.gui.api.containers;
 
+import com.branwilliams.bundi.gui.api.render.ClipsChildren;
+
 import com.branwilliams.bundi.gui.api.*;
 import com.branwilliams.bundi.gui.api.Container;
 import com.branwilliams.bundi.gui.api.layouts.PaddedLayout;
@@ -14,7 +16,7 @@ import java.awt.*;
  * Implementation of a scrollable container. <br/>
  * Created by Brandon Williams on 1/15/2017.
  */
-public class ScrollableContainer extends Container {
+public class ScrollableContainer extends Container implements ClipsChildren {
 
     private Scrollbar verticalScrollbar, horizontalScrollbar;
 
@@ -24,8 +26,8 @@ public class ScrollableContainer extends Container {
 
     public ScrollableContainer() {
         super();
-        this.verticalScrollbar = new Scrollbar(toolbox, 8);
-        this.horizontalScrollbar = new Scrollbar(toolbox, false,8);
+        this.verticalScrollbar = new Scrollbar(toolbox, 16);
+        this.horizontalScrollbar = new Scrollbar(toolbox, false,16);
         this.setLayout(new PaddedLayout());
 
         // Sets the SCROLLBAR activated
@@ -95,6 +97,14 @@ public class ScrollableContainer extends Container {
             horizontalScrollbar.setScrolling(false);
         }
         return false;
+    }
+
+    /**
+     * Children are drawn only inside the viewport, not over the scrollbars or past the edges.
+     * */
+    @Override
+    public int[] getClipArea() {
+        return getRenderArea().getArea();
     }
 
     /**

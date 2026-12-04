@@ -10,6 +10,15 @@ import java.nio.ByteBuffer;
  * */
 public class TextureData extends AbstractTextureData<Byte, ByteBuffer> {
 
+    public TextureData(TextureData toCopy) {
+        this(toCopy.getWidth(), toCopy.getHeight(), toCopy.getChannels(), toCopy.getFormat());
+        forEachPixel((src, x, y, r, g, b, a) -> {
+            int pixel = toCopy.getPixel(x, y);
+            src.setPixel(x, y, ColorUtils.red(pixel), ColorUtils.green(pixel), ColorUtils.blue(pixel),
+                    ColorUtils.alpha(pixel));
+        });
+    }
+
     public TextureData(int width, int height, int channels, int format) {
         this(width, height, channels, format, generateTextureBuffer(width, height, channels));
     }
@@ -60,6 +69,11 @@ public class TextureData extends AbstractTextureData<Byte, ByteBuffer> {
     @Override
     protected void putAlpha(int index, Byte alpha) {
         data.put(index, alpha);
+    }
+
+    @Override
+    protected Byte zero() {
+        return 0;
     }
 
     public int getPixel(int x, int y) {

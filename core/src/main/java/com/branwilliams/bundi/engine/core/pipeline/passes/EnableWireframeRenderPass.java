@@ -14,7 +14,7 @@ import static org.lwjgl.opengl.GL11.*;
  * @author Brandon
  * @since June 14, 2019
  */
-public class EnableWireframeRenderPass extends RenderPass<RenderContext> {
+public class EnableWireframeRenderPass<CurrentContext extends RenderContext> extends RenderPass<CurrentContext> {
 
     private final Supplier<Boolean> wireframe;
 
@@ -23,12 +23,12 @@ public class EnableWireframeRenderPass extends RenderPass<RenderContext> {
     }
 
     @Override
-    public void init(RenderContext renderContext, Engine engine, Window window) throws InitializationException {
+    public void init(CurrentContext renderContext, Engine engine, Window window) throws InitializationException {
 
     }
 
     @Override
-    public void render(RenderContext renderContext, Engine engine, Window window, double deltaTime) {
+    public void render(CurrentContext renderContext, Engine engine, Window window, double deltaTime) {
         if (wireframe.get())
             glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
     }

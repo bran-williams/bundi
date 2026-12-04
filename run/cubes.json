@@ -5,7 +5,7 @@
   "vsync": true,
   "keycodes": "./keycodes.json",
 
-  "launchScene": "com.branwilliams.cubes.CubesScene",
+  "launchScene": "com.branwilliams.cubes.CubesMenuScene",
 
   "assetDirectory": ".",
   "tempDirectory": "./temp",

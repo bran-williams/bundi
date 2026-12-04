@@ -80,11 +80,11 @@ public class DynamicVAO {
      * Creates the {@link VertexArrayObject VAO} and {@link VertexBufferObject VBO} that this DynamicVAO will use.
      * @param vertexFormat The {@link VertexFormat} which this dynamicVao will follow.
      * */
-    public DynamicVAO(VertexFormat vertexFormat) {
+    public DynamicVAO(VertexFormat<?> vertexFormat) {
         this(vertexFormat, new VertexArrayObject(), new VertexBufferObject());
     }
 
-    private DynamicVAO(VertexFormat vertexFormat, VertexArrayObject vao, VertexBufferObject vbo) {
+    private DynamicVAO(VertexFormat<?> vertexFormat, VertexArrayObject vao, VertexBufferObject vbo) {
         this.vertexFormat = vertexFormat;
         initVao(vao, vbo);
         reset();

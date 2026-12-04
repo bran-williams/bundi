@@ -35,5 +35,5 @@ public class FroggerConstants {
 
     public static final String FROGMAN_NAME = "frogman";
 
-    public static final String PARALLAX_BACKGROUND_FILE = "assets/parallax/glacial_background.json";
+    public static final String PARALLAX_BACKGROUND_FILE = "assets/parallax/cyberpunk_background.json";
 }

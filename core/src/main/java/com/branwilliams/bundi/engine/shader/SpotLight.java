@@ -23,6 +23,9 @@ public class SpotLight {
 
     private LinearAttenuation attenuation;
 
+    /** Nullable so lights loaded from json without an intensity default to 1. */
+    private Float intensity;
+
     public SpotLight(Vector3f position, Vector3f direction, float cutOff, float outerCutOff, Vector3f color,
                      float ambiance, LinearAttenuation attenuation) {
         this.position = position;
@@ -97,10 +100,36 @@ public class SpotLight {
         this.color = color;
     }
 
+    /**
+     * @return The intensity, 1 if none was set.
+     * */
+    public float getIntensity() {
+        return intensity != null ? intensity : 1F;
+    }
+
+    public void setIntensity(float intensity) {
+        this.intensity = intensity;
+    }
+
+    /**
+     * @return color * intensity, written into the destination.
+     * */
+    public Vector3f getRadiance(Vector3f dest) {
+        return color.mul(getIntensity(), dest);
+    }
+
+    /**
+     * @deprecated Ambient light belongs to the {@link Environment} (see {@link Environment#setAmbient}).
+     * */
+    @Deprecated
     public float getAmbiance() {
         return ambiance;
     }
 
+    /**
+     * @deprecated Ambient light belongs to the {@link Environment} (see {@link Environment#setAmbient}).
+     * */
+    @Deprecated
     public void setAmbiance(float ambiance) {
         this.ambiance = ambiance;
     }

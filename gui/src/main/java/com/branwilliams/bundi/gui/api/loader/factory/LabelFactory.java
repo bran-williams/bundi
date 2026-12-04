@@ -32,8 +32,12 @@ public class LabelFactory extends ComponentFactory<Label> {
                 XmlUtils.getAttributeText(attributes, "style", ""),
                 Label.RenderStyle.NONE);
 
+        Label.VerticalAlignment verticalAlignment = Label.VerticalAlignment.fromOrDefault(
+                XmlUtils.getAttributeText(attributes, "valign", ""), Label.VerticalAlignment.TOP);
+
         Label label = new Label(text);
         label.setAlignment(alignment);
+        label.setVerticalAlignment(verticalAlignment);
         label.setRenderStyle(renderStyle);
         label.setText(text);
         label.setColor(color);

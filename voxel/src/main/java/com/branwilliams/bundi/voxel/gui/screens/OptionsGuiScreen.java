@@ -1,9 +1,10 @@
 package com.branwilliams.bundi.voxel.gui.screens;
 
+import com.branwilliams.bundi.engine.core.window.Window;
 import com.branwilliams.bundi.gui.api.ContainerManager;
 import com.branwilliams.bundi.gui.api.components.*;
 import com.branwilliams.bundi.gui.screen.GuiScreen;
-import com.branwilliams.bundi.voxel.scene.VoxelScene;
+import com.branwilliams.bundi.voxel.scene.VoxelPlayGameScene;
 import com.branwilliams.bundi.voxel.gui.VoxelGuiScreen;
 
 import java.math.RoundingMode;
@@ -12,17 +13,17 @@ import java.text.DecimalFormat;
 import static com.branwilliams.bundi.voxel.VoxelConstants.MAX_AO;
 import static com.branwilliams.bundi.voxel.VoxelConstants.MAX_LIGHT;
 
-public class OptionsGuiScreen extends VoxelGuiScreen<VoxelScene> {
+public class OptionsGuiScreen extends VoxelGuiScreen<VoxelPlayGameScene> {
 
-    private final VoxelScene scene;
+    private final VoxelPlayGameScene scene;
 
-    public OptionsGuiScreen(GuiScreen<VoxelScene> previous, VoxelScene scene) {
+    public OptionsGuiScreen(GuiScreen<VoxelPlayGameScene> previous, VoxelPlayGameScene scene) {
         super(scene::getGuiScreenManager, previous, "voxel/ui/voxel-options.xml");
         this.scene = scene;
     }
 
     @Override
-    protected void onLoadUI(ContainerManager containerManager) {
+    protected void onLoadUI(Window window, ContainerManager containerManager) {
         Button previousButton = containerManager.getByTag("previous_button");
         previousButton.onPressed(((button, clickAction) -> {
             screenManager.get().setGuiScreen(previous);
@@ -48,24 +49,24 @@ public class OptionsGuiScreen extends VoxelGuiScreen<VoxelScene> {
         Checkbox toggleVsync = containerManager.getByTag("toggle_vsync");
         toggleVsync.setEnabled(scene.getGameSettings().isVsync());
         toggleVsync.onPressed(((checkbox, clickAction) -> {
-            boolean state = !scene.getWindow().isVsync();
+            boolean state = !window.isVsync();
 
             scene.getGameSettings().setVsync(state);
             checkbox.setEnabled(state);
 
-            scene.getWindow().setVsync(state);
+            window.setVsync(state);
             return true;
         }));
 
         Checkbox toggleFullscreen = containerManager.getByTag("toggle_fullscreen");
-        toggleFullscreen.setEnabled(scene.getWindow().isFullscreen());
+        toggleFullscreen.setEnabled(window.isFullscreen());
         toggleFullscreen.onPressed(((checkbox, clickAction) -> {
-            boolean state = !scene.getWindow().isFullscreen();
+            boolean state = !window.isFullscreen();
 
             scene.getGameSettings().setFullscreen(state);
-            checkbox.setEnabled(scene.getWindow().isFullscreen());
+            checkbox.setEnabled(window.isFullscreen());
 
-            scene.getWindow().setFullscreen(state);
+            window.setFullscreen(state);
 
             return true;
         }));

@@ -1,0 +1,74 @@
+[
+  {
+    "name": "meadow",
+    "variants": [
+      { "model": "cubes/models/grasses/SM_Grass01.glb", "mesh": "Grass01_LOD0", "lodMesh": "Grass01_LOD1",
+        "rootAtOrigin": true, "weight": 2.0, "height": [0.48, 0.64] },
+      { "model": "cubes/models/grasses/SM_Grass02.glb", "mesh": "Grass02_LOD0", "lodMesh": "Grass02_LOD1",
+        "rootAtOrigin": true, "weight": 3.0, "height": [0.27, 0.36] },
+      { "model": "cubes/models/grasses/SM_Grass03.glb", "mesh": "Grass03_LOD0", "lodMesh": "Grass03_LOD1",
+        "rootAtOrigin": true, "weight": 3.0, "height": [0.27, 0.36] },
+      { "model": "cubes/models/grasses/SM_Grass_Dry01.glb", "mesh": "Grass_Dry01_LOD0", "lodMesh": "Grass_Dry01_LOD1",
+        "rootAtOrigin": true, "weight": 1.0, "height": [0.22, 0.29] },
+      { "model": "cubes/models/grasses/SM_Grass_Dry02.glb", "mesh": "Grass_Dry02_LOD0", "lodMesh": "Grass_Dry02_LOD1",
+        "rootAtOrigin": true, "weight": 1.0, "height": [0.14, 0.19] },
+      { "model": "cubes/models/grasses/SM_Grass_Flowers01.glb", "mesh": "Grass_Flowers01_LOD0",
+        "lodMesh": "Grass_Flowers01_LOD1", "rootAtOrigin": true, "weight": 0.5, "height": [0.42, 0.56] },
+      { "model": "cubes/models/grasses/SM_Grass_Flowers02.glb", "mesh": "Grass_Flowers02_LOD0",
+        "lodMesh": "Grass_Flowers02_LOD1", "rootAtOrigin": true, "weight": 0.35, "height": [0.34, 0.46] },
+      { "model": "cubes/models/grasses/SM_Grass_Flowers03.glb", "mesh": "Grass_Flowers03_LOD0",
+        "lodMesh": "Grass_Flowers03_LOD1", "rootAtOrigin": true, "weight": 0.5, "height": [0.37, 0.49] },
+      { "model": "cubes/models/grasses/SM_Grass_Reeds01.glb", "mesh": "Grass_Reeds_LOD0", "lodMesh": "Grass_Reeds_LOD1",
+        "rootAtOrigin": true, "weight": 0.3, "height": [0.77, 1.03] },
+      { "model": "cubes/models/single_grass_blade.glb", "weight": 35.0, "height": [0.16, 0.32], "width": [0.8, 1.25],
+        "bladesPerClump": 6, "clumpRadius": 0.25, "lean": 0.1 }
+    ],
+    "clustering": 0.4,
+    "density": 1.0,
+    "width": [0.85, 1.15],
+    "bladesPerClump": 1,
+    "clumpRadius": 0.0,
+    "lean": 0.05,
+    "thicken": 0.35,
+    "rootColor": "#34411f",
+    "bodyColor": "#56662f",
+    "tipColor": "#87894a",
+    "dryColor": "#9a8d58",
+    "dryness": 0.6,
+    "groundColor": 0.5,
+    "modelColor": 0.0,
+    "textureColor": 1.0
+  },
+  {
+    "name": "blades",
+    "variants": [
+      { "model": "cubes/models/single_grass_blade.glb", "weight": 1.0 }
+    ],
+    "density": 1.0,
+    "height": [0.28, 0.55],
+    "width": [0.8, 1.25],
+    "bladesPerClump": 7,
+    "clumpRadius": 0.22,
+    "lean": 0.1,
+    "thicken": 0.35,
+    "rootColor": "#3a5a1c",
+    "bodyColor": "#5f9631",
+    "tipColor": "#9fc24c",
+    "dryColor": "#a59d5c",
+    "dryness": 0.7,
+    "groundColor": 0.8,
+    "modelColor": 0.0,
+    "textureColor": 1.0
+  },
+  {
+    "name": "procedural",
+    "variants": [
+      { "model": "procedural", "weight": 1.0 }
+    ],
+    "height": [0.3, 0.6],
+    "width": [0.8, 1.2],
+    "bladesPerClump": 6,
+    "clumpRadius": 0.2,
+    "lean": 0.3
+  }
+]

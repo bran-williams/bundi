@@ -121,21 +121,21 @@ public interface Transformable extends Cloneable {
     }
 
     /**
-     * Sets the rotation of this transformable.
+     * Replaces the rotation of this transformable with the provided euler angles (in radians, applied in XYZ order).
      * */
     void setRotationFromEuler(Vector3f rotation);
 
     /**
-     * Sets the rotation of this transformable.
+     * Replaces the rotation of this transformable with the provided euler angles (in radians, applied in XYZ order).
      * */
     void setRotationFromEuler(float x, float y, float z);
 
     /**
-     * Sets the rotation of this transformable.
+     * Rotates this transformable by the provided euler angles (in radians, applied in XYZ order), relative to its
+     * current rotation.
      * */
     default Transformable rotateFromEuler(Vector3f rotation) {
-        this.setRotationFromEuler(rotation);
-        return this;
+        return this.rotateFromEuler(rotation.x, rotation.y, rotation.z);
     }
 
     /**
@@ -147,10 +147,11 @@ public interface Transformable extends Cloneable {
     }
 
     /**
-     * Sets the rotation of this transformable.
+     * Rotates this transformable by the provided euler angles (in radians, applied in XYZ order), relative to its
+     * current rotation.
      * */
     default Transformable rotateFromEuler(float x, float y, float z) {
-        this.setRotationFromEuler(x, y, z);
+        this.getRotation().rotateXYZ(x, y, z);
         return this;
     }
 
@@ -183,8 +184,9 @@ public interface Transformable extends Cloneable {
     default Transformable add(Transformable transform) {
         Transformable res = copy();
 
-        res.getPosition().add(transform.getPosition());
-        res.getRotationAsEuler().add(transform.getRotationAsEuler());
+        res.setPosition(new Vector3f(res.getPosition()).add(transform.getPosition()));
+        // Rotations are quaternions, so they are combined by multiplication rather than by adding euler angles.
+        res.setRotation(new Quaternionf(res.getRotation()).mul(transform.getRotation()));
         res.setScale(res.getScale() + transform.getScale());
 
         return res;
@@ -270,6 +272,11 @@ public interface Transformable extends Cloneable {
         @Override
         public void setRotationFromEuler(float x, float y, float z) {
 
+        }
+
+        @Override
+        public Transformable rotateFromEuler(float x, float y, float z) {
+            return this;
         }
 
         @Override

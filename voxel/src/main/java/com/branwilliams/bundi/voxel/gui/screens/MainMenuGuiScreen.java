@@ -1,5 +1,6 @@
 package com.branwilliams.bundi.voxel.gui.screens;
 
+import com.branwilliams.bundi.engine.core.window.Window;
 import com.branwilliams.bundi.gui.api.ContainerManager;
 import com.branwilliams.bundi.gui.api.components.Button;
 import com.branwilliams.bundi.voxel.gui.VoxelGuiScreen;
@@ -16,7 +17,7 @@ public class MainMenuGuiScreen extends VoxelGuiScreen<VoxelMainMenuScene> {
     }
 
     @Override
-    protected void onLoadUI(ContainerManager containerManager) {
+    protected void onLoadUI(Window window, ContainerManager containerManager) {
         Button playButton = containerManager.getByTag("play_button");
         playButton.onPressed(((button, clickAction) -> {
             scene.playGame();

@@ -1,0 +1,29 @@
+<UI>
+    <Import res="cubes/ui/backdrop.xml" backdropOpacity="0%"/>
+
+    <Container tag="title_menu" x="32%" y="22%" width="36%" height="56%" opacity="0%" autolayout="true"
+               uselayoutsize="false">
+        <FlexLayout vertical="true" padding="8" componentpadding="16"/>
+
+        <Label text="Marching Cubes" height="84" color="#ffffff" alignment="center" valign="center" style="shadow">
+            <FontData font="Arial" size="64" style="bold"/>
+        </Label>
+        <Label text="Sculpt, dig and paint an endless world" height="30" color="#9fb3c8" alignment="center"
+               valign="center">
+            <FontData font="Arial" size="22" style="plain"/>
+        </Label>
+
+        <Container height="20" opacity="0%" uselayoutsize="false"/>
+
+        <Button tag="play_button" height="60" color="#3f7d4f">
+            <Label text="Play" height="60" color="#ffffff" alignment="center" valign="center">
+                <FontData font="Arial" size="30" style="bold"/>
+            </Label>
+        </Button>
+        <Button tag="quit_button" height="60" color="#a8432f">
+            <Label text="Quit" height="60" color="#ffffff" alignment="center" valign="center">
+                <FontData font="Arial" size="30" style="bold"/>
+            </Label>
+        </Button>
+    </Container>
+</UI>

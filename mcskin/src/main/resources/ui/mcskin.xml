@@ -12,11 +12,15 @@
         </TextField>
 
         <Button tag="submit" width="200" height="24" highlight="true" text="Load Skin" tooltip="Load the skin of the username.">
-            <FontData font="Roboto" size="18" style="bold"/>
+            <Label tag="submit-button-label">
+                <FontData font="Roboto" size="18" style="bold"/>
+            </Label>
         </Button>
 
         <Button tag="fix" width="200" height="24" highlight="true" text="Fix" tooltip="Fixes the skin last downloaded.">
-            <FontData font="Roboto" size="18" style="bold"/>
+            <Label tag="fix-button-label">
+                <FontData font="Roboto" size="18" style="bold"/>
+            </Label>
         </Button>
 
     </Frame>

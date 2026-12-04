@@ -6,73 +6,74 @@ import static com.branwilliams.bundi.engine.util.Mathf.getTwosPower;
 import static com.branwilliams.bundi.engine.util.Mathf.isPowerOfTwo;
 
 /**
+ * The shape of a world: an unbounded XZ grid of columns, each a stack of {@link #getHeightInSections()} sections of
+ * {@link #getSectionDimensions()} grid points.
+ * <br/><br/>
+ * Section sizes are powers of two, so grid coordinates convert to section and local coordinates with arithmetic
+ * shifts and masks, which are correct for negative coordinates.
+ *
  * @author Brandon
  * @since January 26, 2020
  */
 public class WorldProperties {
 
-    private Vector3i worldDimensions;
+    private final int heightInSections;
 
-    private Vector3i chunkDimensions;
+    private final Vector3i sectionDimensions;
 
-    private float cubeSize;
+    private final float cubeSize;
 
     private float isoLevel;
 
-    private final int widthBitshift;
+    private final int shiftX;
 
-    private final int heightBitshift;
+    private final int shiftY;
 
-    private final int depthBitshift;
+    private final int shiftZ;
 
     /**
-     * @param worldDimensions The dimensions in numbers of chunks for this world. Values must all be a powers of two.
-     * @param chunkDimensions The dimensions of each chunk in cubes. Values must all be a powers of two.
-     * @param cubeSize The size of the individual cubes for each chunk.
-     * @param isoLevel The minimum iso level for each cube.
+     * @param heightInSections How many sections each column holds.
+     * @param sectionDimensions The size of each section in grid points. Each must be a power of two.
+     * @param cubeSize The size of a grid cell in world units.
+     * @param isoLevel Densities at or above this are solid.
      * */
-    public WorldProperties(Vector3i worldDimensions, Vector3i chunkDimensions, float cubeSize, float isoLevel) {
-        this.worldDimensions = worldDimensions;
-        this.chunkDimensions = chunkDimensions;
+    public WorldProperties(int heightInSections, Vector3i sectionDimensions, float cubeSize, float isoLevel) {
+        if (heightInSections < 1) {
+            throw new IllegalArgumentException("A column needs at least one section");
+        }
+        if (!isPowerOfTwo(sectionDimensions.x) || !isPowerOfTwo(sectionDimensions.y)
+                || !isPowerOfTwo(sectionDimensions.z)) {
+            throw new IllegalArgumentException("Section dimensions must be powers of two: " + sectionDimensions);
+        }
+        this.heightInSections = heightInSections;
+        this.sectionDimensions = new Vector3i(sectionDimensions);
         this.cubeSize = cubeSize;
         this.isoLevel = isoLevel;
-
-        if (!isPowerOfTwo(worldDimensions.x) || !isPowerOfTwo(worldDimensions.y) || !isPowerOfTwo(worldDimensions.z)) {
-            System.err.println(isPowerOfTwo(worldDimensions.x) + ", " + isPowerOfTwo(worldDimensions.y) + ", z=" + isPowerOfTwo(worldDimensions.z));
-            throw new IllegalArgumentException("World dimensions must be in powers of two!");
-        }
-
-        if (!isPowerOfTwo(chunkDimensions.x) || !isPowerOfTwo(chunkDimensions.y) || !isPowerOfTwo(chunkDimensions.z)) {
-            throw new IllegalArgumentException("Chunk dimensions must be in powers of two!");
-        }
-
-        this.widthBitshift = getTwosPower(chunkDimensions.x);
-        this.heightBitshift = getTwosPower(chunkDimensions.y);
-        this.depthBitshift = getTwosPower(chunkDimensions.z);
+        this.shiftX = getTwosPower(sectionDimensions.x);
+        this.shiftY = getTwosPower(sectionDimensions.y);
+        this.shiftZ = getTwosPower(sectionDimensions.z);
     }
 
-    public Vector3i getWorldDimensions() {
-        return worldDimensions;
+    public int getHeightInSections() {
+        return heightInSections;
     }
 
-    public void setWorldDimensions(Vector3i worldDimensions) {
-        this.worldDimensions = worldDimensions;
+    /**
+     * @return The size of a section in grid points. Don't modify it.
+     * */
+    public Vector3i getSectionDimensions() {
+        return sectionDimensions;
     }
 
-    public Vector3i getChunkDimensions() {
-        return chunkDimensions;
-    }
-
-    public void setChunkDimensions(Vector3i chunkDimensions) {
-        this.chunkDimensions = chunkDimensions;
+    /**
+     * @return The number of grid points in a column, bottom to top.
+     * */
+    public int getWorldHeight() {
+        return heightInSections * sectionDimensions.y;
     }
 
     public float getCubeSize() {
         return cubeSize;
-    }
-
-    public void setCubeSize(float cubeSize) {
-        this.cubeSize = cubeSize;
     }
 
     public float getIsoLevel() {
@@ -83,29 +84,51 @@ public class WorldProperties {
         this.isoLevel = isoLevel;
     }
 
-    public int getWidthBitshift() {
-        return widthBitshift;
+    /** @return The section (or column) containing a grid X coordinate. */
+    public int sectionX(int gridX) {
+        return gridX >> shiftX;
     }
 
-    public int getHeightBitshift() {
-        return heightBitshift;
+    public int sectionY(int gridY) {
+        return gridY >> shiftY;
     }
 
-    public int getDepthBitshift() {
-        return depthBitshift;
+    public int sectionZ(int gridZ) {
+        return gridZ >> shiftZ;
     }
 
+    /** @return A grid X coordinate within its section, 0 to the section width - 1. */
+    public int localX(int gridX) {
+        return gridX & (sectionDimensions.x - 1);
+    }
+
+    public int localY(int gridY) {
+        return gridY & (sectionDimensions.y - 1);
+    }
+
+    public int localZ(int gridZ) {
+        return gridZ & (sectionDimensions.z - 1);
+    }
+
+    public int getShiftX() {
+        return shiftX;
+    }
+
+    public int getShiftY() {
+        return shiftY;
+    }
+
+    public int getShiftZ() {
+        return shiftZ;
+    }
 
     @Override
     public String toString() {
         return "WorldProperties{" +
-                "worldDimensions=" + worldDimensions +
-                ", chunkDimensions=" + chunkDimensions +
+                "heightInSections=" + heightInSections +
+                ", sectionDimensions=" + sectionDimensions +
                 ", cubeSize=" + cubeSize +
                 ", isoLevel=" + isoLevel +
-                ", widthBitshift=" + widthBitshift +
-                ", heightBitshift=" + heightBitshift +
-                ", depthBitshift=" + depthBitshift +
                 '}';
     }
 }

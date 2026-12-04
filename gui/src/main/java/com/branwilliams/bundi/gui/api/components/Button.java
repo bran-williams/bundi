@@ -20,6 +20,9 @@ public class Button extends Container {
 
     private boolean pressed = false;
 
+    /** Marks the button as the chosen one of a group, e.g. an entry in a list. Purely visual. */
+    private boolean selected;
+
     private Color backgroundColor;
 
     private BiFunction<Button, ClickEvent, Boolean> pressFunction;
@@ -82,6 +85,17 @@ public class Button extends Container {
         return pressed;
     }
 
+    public boolean isSelected() {
+        return selected;
+    }
+
+    /**
+     * Marks this button as selected (or not), e.g. the chosen entry of a list. A selected button is drawn outlined.
+     * */
+    public void setSelected(boolean selected) {
+        this.selected = selected;
+    }
+
     public Color getBackgroundColor() {
         return backgroundColor;
     }
@@ -92,19 +106,14 @@ public class Button extends Container {
 
     @Override
     public String toString() {
-        return "Button2{" +
+        return "Button{" +
                 "components=" + components +
                 ", active=" + active +
                 ", pressed=" + pressed +
+                ", selected=" + selected +
                 ", backgroundColor=" + backgroundColor +
                 ", pressFunction=" + (pressFunction == null ? "null" : "active") +
                 '}';
     }
 
-    private class Button2Layout implements Layout {
-        @Override
-        public int[] layout(Widget widget, List list) {
-            return new int[0];
-        }
-    }
 }

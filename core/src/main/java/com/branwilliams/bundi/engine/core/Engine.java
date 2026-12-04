@@ -47,6 +47,8 @@ public class Engine implements Runnable {
 
     private FixedUpdateCounter fixedUpdateCounter;
 
+    private long lastFrameWorkNanos;
+
     private int maxUpdatesPerFrame = DEFAULT_MAX_UPDATES_PER_FRAME;
 
     // Calculated frame rate.
@@ -69,6 +71,14 @@ public class Engine implements Runnable {
 
         this.audioManager = new AudioManager();
 
+    }
+
+    /**
+     * @return How long the last frame's update and render took, before the buffer swap: the frame's work, without the
+     * time spent waiting for vsync. GPU work that the swap waits for isn't included.
+     * */
+    public long getLastFrameWorkNanos() {
+        return lastFrameWorkNanos;
     }
 
     @Override
@@ -132,6 +142,7 @@ public class Engine implements Runnable {
         while (running && !window.shouldClose()) {
             // Update the current scene.
             if (sceneManager.updateScene(this, window)) {
+                long workStart = System.nanoTime();
                 this.profiler.begin("scene_update");
 
                 // Invokes the update function as often as necessary.
@@ -155,6 +166,9 @@ public class Engine implements Runnable {
                 if (renderer != null) {
                     renderer.render(this, window, delta);
                 }
+
+                // The frame's work, without the wait for the buffer swap (vsync).
+                lastFrameWorkNanos = System.nanoTime() - workStart;
 
                 // Update the window and viewport if necessary.
                 window.update();

@@ -31,7 +31,7 @@ public class PhysicsSystem extends AbstractSystem {
     }
 
     public PhysicsSystem(Scene scene, Vector3f gravity) {
-        this(scene, gravity, new Vector3f(0.9F, 0.96F, 0.9F));
+        this(scene, gravity, new Vector3f(0.92F, 0.98F, 0.92F));
     }
 
     public PhysicsSystem(Scene scene, Vector3f gravity, Vector3f velocityDamper) {

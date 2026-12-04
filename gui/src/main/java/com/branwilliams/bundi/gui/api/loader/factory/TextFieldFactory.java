@@ -19,7 +19,19 @@ public class TextFieldFactory extends ComponentFactory<TextField> {
         String text = XmlUtils.getAttributeText(attributes, "text", "");
         String defaultText = XmlUtils.getAttributeText(attributes, "defaulttext", "");
 
-        TextField textField = new TextField(text, defaultText);
+        TextField textField = new TextField(null, text, defaultText);
+        // A tag of "lined" used to pick the style; it still does.
+        String style = XmlUtils.getAttributeText(attributes, "style",
+                "lined".equals(XmlUtils.getAttributeText(attributes, "tag", null)) ? "lined" : "box");
+        textField.setStyle(TextField.Style.fromOrDefault(style, TextField.Style.BOX));
+        textField.setMaxLength(XmlUtils.getAttributeInt(attributes, "maxlength", textField.getMaxLength()));
+        String validCharacters = XmlUtils.getAttributeText(attributes, "validcharacters", null);
+        if (validCharacters != null) {
+            textField.setValidCharacters(validCharacters);
+        }
+        if (XmlUtils.getAttributeBoolean(attributes, "focused", false)) {
+            textField.setTyping(true);
+        }
         return textField;
     }
 

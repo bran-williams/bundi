@@ -9,3 +9,7 @@ out/
 run/models/
 run/temp/
 */build/
+# Marching cubes worlds
+run/cubes/saves/
+*/bin/*
+.vscode

@@ -111,6 +111,17 @@ public class GuiScreenManager <SceneType extends Scene> {
         return guiScreen;
     }
 
+    /**
+     * @return True while a screen is open.
+     * */
+    public boolean hasGuiScreen() {
+        return guiScreen != null;
+    }
+
+    public SceneType getScene() {
+        return scene;
+    }
+
     public void setGuiScreen(GuiScreen<SceneType> guiScreen) {
         if (this.guiScreen != null) {
             this.guiScreen.close(scene, engine, window);

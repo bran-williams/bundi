@@ -7,18 +7,20 @@ import com.branwilliams.bundi.engine.core.pipeline.RenderPass;
 import com.branwilliams.bundi.engine.core.window.Window;
 import com.branwilliams.bundi.engine.ecs.IComponentMatcher;
 import com.branwilliams.bundi.engine.ecs.IEntity;
-import com.branwilliams.bundi.engine.material.MaterialFormat;
 import com.branwilliams.bundi.engine.model.Model;
-import com.branwilliams.bundi.engine.model.ModelRenderer;
 import com.branwilliams.bundi.engine.shader.*;
-import com.branwilliams.bundi.engine.shader.dynamic.VertexFormat;
-import com.branwilliams.bundi.engine.shader.modular.ModularShaderProgram;
-import com.branwilliams.bundi.engine.shader.modular.module.EnvironmentShaderModule;
+import com.branwilliams.bundi.engine.material.Material;
+import com.branwilliams.bundi.engine.mesh.Mesh;
+import com.branwilliams.bundi.engine.mesh.MeshRenderer;
+import com.branwilliams.bundi.engine.shader.modular.*;
+import com.branwilliams.bundi.engine.shader.modular.features.FogFeature;
+import com.branwilliams.bundi.engine.shader.modular.features.LightingFeature;
 import com.branwilliams.bundi.voxel.render.pipeline.VoxelRenderContext;
 import org.joml.Vector3f;
 
-import java.util.ArrayList;
-import java.util.Collections;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 
 
@@ -30,16 +32,18 @@ public class CowRenderPass extends RenderPass<VoxelRenderContext> {
 
     private final IComponentMatcher componentMatcher;
 
-    private ModularShaderProgram shaderProgram;
+    private final ShaderVariantCache shaderCache = new ShaderVariantCache();
 
-    private Environment environment = new Environment(new Fog(0.025F),
+    private List<ShaderFeature> features;
+
+    private final Environment environment = new Environment(new Fog(0.025F),
             new PointLight[]{}, new DirectionalLight[] {
-                    new DirectionalLight(
-                            new Vector3f(-0.2F, -1.0F, -0.3F),// direction
-                            new Vector3f(0.2F),                     // ambient
-                            new Vector3f(0.4F),                     // diffuse
-                            new Vector3f(0.5F))                     // specular
+                    new DirectionalLight(new Vector3f(-0.2F, -1.0F, -0.3F), new Vector3f(0.4F), 1F)
     }, new SpotLight[]{});
+
+    {
+        environment.setAmbient(new Vector3f(0.2F));
+    }
 
     public CowRenderPass(Scene scene, Supplier<Camera> camera) {
         this.scene = scene;
@@ -49,29 +53,40 @@ public class CowRenderPass extends RenderPass<VoxelRenderContext> {
 
     @Override
     public void init(VoxelRenderContext renderContext, Engine engine, Window window) throws InitializationException {
-        try {
-            EnvironmentShaderModule environmentShaderModule = new EnvironmentShaderModule(() -> environment,
-                    VertexFormat.POSITION_UV_NORMAL, MaterialFormat.DIFFUSE_SAMPLER2D);
-            shaderProgram = new ModularShaderProgram(VertexFormat.POSITION_UV_NORMAL, MaterialFormat.DIFFUSE_SAMPLER2D,
-                    Collections.singletonList(environmentShaderModule));
-        } catch (ShaderInitializationException | ShaderUniformException e) {
-            e.printStackTrace();
-        }
+        features = Arrays.asList(new LightingFeature(() -> environment), new FogFeature(() -> environment));
     }
 
     @Override
     public void render(VoxelRenderContext renderContext, Engine engine, Window window, double deltaTime) {
-        shaderProgram.bind();
-        shaderProgram.update(renderContext.getProjection(), camera.get());
+        FrameContext frame = new FrameContext(renderContext.getProjection(), camera.get());
 
         for (IEntity entity : scene.getEs().getEntities(componentMatcher)) {
             Transformable transformable = entity.getComponent(Transformable.class);
             Model model = entity.getComponent(Model.class);
-            shaderProgram.setModelMatrix(transformable);
 
-            ModelRenderer.renderModel(model);
+            for (Map.Entry<Material, List<Mesh>> entry : model.getData().entrySet()) {
+                Material material = entry.getKey();
+                for (Mesh mesh : entry.getValue()) {
+                    ModularShaderProgram program = shaderCache.get(mesh.getVertexFormat(),
+                            material.getMaterialFormat(), material.getShadingModel(), features, OutputTarget.DIRECT);
+                    if (program == null) {
+                        continue;
+                    }
+                    program.bind();
+                    program.bindFrame(frame);
+                    program.setMaterial(material);
+                    program.setModelMatrix(transformable);
+                    MeshRenderer.render(mesh, null);
+                }
+            }
         }
 
         ShaderProgram.unbind();
+    }
+
+    @Override
+    public void destroy() {
+        super.destroy();
+        shaderCache.destroy();
     }
 }

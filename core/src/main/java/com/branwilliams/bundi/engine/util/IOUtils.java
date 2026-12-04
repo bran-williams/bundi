@@ -5,6 +5,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.*;
+import java.net.JarURLConnection;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.ByteBuffer;
@@ -14,7 +15,12 @@ import java.nio.channels.SeekableByteChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.function.Function;
+import java.util.jar.JarEntry;
+import java.util.jar.JarFile;
 import java.util.stream.Collectors;
 
 public enum IOUtils {
@@ -180,9 +186,55 @@ public enum IOUtils {
         return newBuffer;
     }
 
+
     /**
+     * Lists the resource paths directly under the given classpath directory.
+     * Works for both exploded directories and JAR files.
+     * Returns paths in the form "directory/filename" suitable for passing back to
+     * {@link #getResourceAsInputStream(String)} or {@link #readResourceAsByteBuffer(String, int)}.
      *
-     * */
+     * @param directory the classpath directory to list (no leading or trailing slash)
+     * @return sorted list of resource paths, or an empty list if none found
+     */
+    public static List<String> listResources(String directory) {
+        URL url = getResourceAsUrl(directory);
+        if (url == null) {
+            LOG.warn("Resource directory not found on classpath: {}", directory);
+            return Collections.emptyList();
+        }
+
+        List<String> results = new ArrayList<>();
+        try {
+            if ("file".equals(url.getProtocol())) {
+                File dir = new File(url.toURI());
+                File[] files = dir.listFiles();
+                if (files != null) {
+                    for (File f : files) {
+                        if (f.isFile()) {
+                            results.add(directory + "/" + f.getName());
+                        }
+                    }
+                }
+            } else if ("jar".equals(url.getProtocol())) {
+                JarURLConnection connection = (JarURLConnection) url.openConnection();
+                String entryPrefix = connection.getEntryName() + "/";
+                try (JarFile jar = connection.getJarFile()) {
+                    for (JarEntry entry : Collections.list(jar.entries())) {
+                        String name = entry.getName();
+                        if (name.startsWith(entryPrefix) && !name.equals(entryPrefix) && !entry.isDirectory()) {
+                            results.add(name);
+                        }
+                    }
+                }
+            }
+        } catch (IOException | URISyntaxException e) {
+            LOG.error("Failed to list resources in directory '{}': {}", directory, e.getMessage());
+        }
+
+        Collections.sort(results);
+        return results;
+    }
+
     public static Path getResourceAsPath(String resource) {
         URL res = getResourceAsUrl(resource);
         try {

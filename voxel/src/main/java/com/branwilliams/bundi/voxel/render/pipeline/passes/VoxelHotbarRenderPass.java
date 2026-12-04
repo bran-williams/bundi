@@ -8,7 +8,7 @@ import com.branwilliams.bundi.engine.shader.*;
 import com.branwilliams.bundi.engine.shader.dynamic.DynamicShaderProgram;
 import com.branwilliams.bundi.engine.shader.dynamic.DynamicVAO;
 import com.branwilliams.bundi.engine.shader.dynamic.VertexFormat;
-import com.branwilliams.bundi.voxel.scene.VoxelScene;
+import com.branwilliams.bundi.voxel.scene.VoxelPlayGameScene;
 import com.branwilliams.bundi.voxel.inventory.Item;
 import com.branwilliams.bundi.voxel.inventory.VoxelItem;
 import com.branwilliams.bundi.voxel.render.pipeline.VoxelRenderContext;
@@ -35,7 +35,7 @@ public class VoxelHotbarRenderPass extends RenderPass<VoxelRenderContext> {
 
     private final Vector4f selectionColor = new Vector4f(1F, 1F, 1F, 1F);
 
-    private final VoxelScene scene;
+    private final VoxelPlayGameScene scene;
 
     private DynamicShaderProgram shapeShaderProgram;
 
@@ -45,7 +45,7 @@ public class VoxelHotbarRenderPass extends RenderPass<VoxelRenderContext> {
 
     private DynamicVAO texturedVao;
 
-    public VoxelHotbarRenderPass(VoxelScene scene) {
+    public VoxelHotbarRenderPass(VoxelPlayGameScene scene) {
         this.scene = scene;
     }
 

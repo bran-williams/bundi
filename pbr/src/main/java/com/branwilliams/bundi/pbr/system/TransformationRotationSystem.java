@@ -7,6 +7,7 @@ import com.branwilliams.bundi.engine.ecs.EntitySystemManager;
 import com.branwilliams.bundi.engine.ecs.matchers.ClassComponentMatcher;
 import com.branwilliams.bundi.engine.shader.Transformable;
 import com.branwilliams.bundi.engine.systems.MouseControlSystem;
+import com.branwilliams.bundi.engine.util.Mathf;
 
 import java.util.function.Supplier;
 
@@ -33,8 +34,11 @@ public class TransformationRotationSystem extends MouseControlSystem {
                              float mouseX, float mouseY, float oldMouseX, float oldMouseY) {
         if (rotating) {
             Transformable transformable = this.transformable.get();
-            transformable.getRotationAsEuler().y += (mouseX - oldMouseX) * rotationSpeed;
-            transformable.getRotationAsEuler().x += (mouseY - oldMouseY) * rotationSpeed;
+            // Transformable stores its rotation as a quaternion; getRotationAsEuler() returns a copy, so the
+            // quaternion itself must be rotated. Rotating about the world axes keeps dragging aligned with the screen.
+            float yaw = Mathf.toRadians((mouseX - oldMouseX) * rotationSpeed);
+            float pitch = Mathf.toRadians((mouseY - oldMouseY) * rotationSpeed);
+            transformable.getRotation().rotateLocalY(yaw).rotateLocalX(pitch);
         }
     }
 

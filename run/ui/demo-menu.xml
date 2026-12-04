@@ -39,21 +39,21 @@
             </Checkbox>
         </IF>
 
-        <FOR list="myList" var="i">
-            <Checkbox tag="test3" width="200" height="24" text="{{ i }}">
+        <FOR list="myList" index="i" var="myElement">
+            <Checkbox tag="checkboxtest{{ i }}" width="200" height="24" text="{{ myElement }}">
                 <FontData font="Trebuchet MS" size="18" style="bold"/>
             </Checkbox>
         </FOR>
 
         <Label tag="monkey_label" text="{{ monkey }}" color="{{ monkey_color }}">
-            <FontData font="Roboto" size="18" style="plain"/>
+            <FontData font="Roboto" size="26" style="plain"/>
         </Label>
 
-        <Label tag="dog_label" text="{{ dog }}" color="{{ dog_color }}">
-            <FontData font="Roboto" size="18" style="plain"/>
+        <Label tag="dog_label" text="{{ dog }}" color="{{ dog_color }}" alignment="right">
+            <FontData font="Roboto" size="26" style="plain"/>
         </Label>
         <Label tag="cat_label" text="{{ cat }}" color="{{ cat_color }}">
-            <FontData font="Roboto" size="18" style="plain"/>
+            <FontData font="Roboto" size="26" style="plain"/>
         </Label>
     </Frame>
 
@@ -66,11 +66,15 @@
         </Label>
 
         <Button tag="load_button" text="Play" width="150" height="24" highlight="true">
-            <FontData font="Roboto" size="18" style="bold"/>
+            <Label tag="load-button-label">
+                <FontData font="Roboto" size="18" style="bold"/>
+            </Label>
         </Button>
 
         <Button tag="quit_button" text="Quit" width="150" height="24" highlight="true">
-            <FontData font="Roboto" size="18" style="bold"/>
+            <Label tag="quit-button-label">
+                <FontData font="Roboto" size="18" style="bold"/>
+            </Label>
         </Button>
     </Container>
 
@@ -78,16 +82,22 @@
         <ListLayout padding="1" componentPadding="2"/>
         <FontData font="Verdana" size="20" style="bold"/>
 
-        <Button tag="test" width="200" height="24" text="Here's a button">
-            <FontData font="Verdana" size="18" style="bold"/>
+        <Button tag="test" width="200" height="24">
+            <Label tag="test-button-label" text="Here's a button" color="#ffffff" height="24" alignment="left" style="shadow">
+                <FontData font="Roboto" size="18" style="bold"/>
+            </Label>
         </Button>
 
-        <Button tag="test2" width="200" height="24" text="Button numero 2">
-            <FontData font="Times New Roman" size="18" style="bold"/>
+        <Button tag="test2" width="200" height="24">
+            <Label tag="test2-button-label" text="Button numero 2" color="#ffffff" height="24" alignment="left" style="shadow">
+                <FontData font="Roboto" size="18" style="bold"/>
+            </Label>
         </Button>
 
-        <Button tag="bruh" width="200" height="24" text="Bruh">
-            <FontData font="Trebuchet MS" size="18" style="bold"/>
+        <Button tag="bruh" width="200" height="24">
+            <Label tag="bruh-button-label" text="Bruh" color="#ffffff" height="24" alignment="left" style="shadow">
+                <FontData font="Roboto" size="18" style="bold"/>
+            </Label>
         </Button>
 
         <Checkbox tag="test3" width="200" height="24" text="Checkbox title">

@@ -71,7 +71,11 @@ public class TemplateEvaluator {
         } else {
             Node copy = original.cloneNode(false);
             XmlUtils.forAttributes(copy, (attr) -> {
-                attr.setNodeValue(replaceEnvironmentVariables(attr.getNodeValue(), env));
+                try {
+                    attr.setNodeValue(replaceEnvironmentVariables(attr.getNodeValue(), env));
+                } catch (IllegalArgumentException e) {
+                    log.error("Unable to set node attribute: " + attr.getNodeName(), e);
+                }
             });
 
             if (parent == null) {
@@ -86,7 +90,53 @@ public class TemplateEvaluator {
 
     private String replaceEnvironmentVariables(String input, Map<String, Object> env) {
         Matcher matcher = environmentVariablePattern.matcher(input);
-        return matcher.replaceAll((result) -> env.getOrDefault(result.group(1), "null").toString());
+        // Values are inserted literally: dollar signs and backslashes in them aren't group references.
+        return matcher.replaceAll((result) -> Matcher.quoteReplacement(String.valueOf(resolve(result.group(1), env))));
+    }
+
+    /**
+     * Looks up a variable, following dots into its value: {@code world.name} is the {@code name} of the
+     * {@code world} variable. Each step reads a map's key, a record component, a getter ({@code getName()} or
+     * {@code isName()}), a no-argument method, or a public field.
+     *
+     * @return The value, or null if any step is missing.
+     * */
+    public static Object resolve(String path, Map<String, Object> env) {
+        String[] parts = path.split("\\.");
+        Object value = env.get(parts[0]);
+        if (value == null && !env.containsKey(parts[0])) {
+            // A dotted name stored whole, e.g. env.put("world.name", ...).
+            return env.get(path);
+        }
+        for (int i = 1; i < parts.length && value != null; i++) {
+            value = property(value, parts[i]);
+        }
+        return value;
+    }
+
+    private static Object property(Object owner, String name) {
+        if (owner instanceof Map<?, ?> map) {
+            return map.get(name);
+        }
+        Class<?> type = owner.getClass();
+        String capitalized = name.isEmpty() ? name : Character.toUpperCase(name.charAt(0)) + name.substring(1);
+        for (String methodName : new String[] {name, "get" + capitalized, "is" + capitalized}) {
+            try {
+                java.lang.reflect.Method method = type.getMethod(methodName);
+                if (method.getReturnType() != void.class) {
+                    return method.invoke(owner);
+                }
+            } catch (NoSuchMethodException ignored) {
+                // Try the next form.
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                return null;
+            }
+        }
+        try {
+            return type.getField(name).get(owner);
+        } catch (ReflectiveOperationException e) {
+            return null;
+        }
     }
 
     public Document getCurrentlyLoadingDocument() {

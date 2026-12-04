@@ -3,20 +3,28 @@
         <FontData font="Verdana" size="20" style="bold"/>
         <GridLayout rows="2" columns="2" padding="2" componentPadding="2"/>
 
-        <Button tag="button" width="200" height="24" text="Press me" highlight="true">
-            <FontData font="Verdana" size="18" style="bold"/>
+        <Button tag="button" width="200" height="24" highlight="true">
+            <Label tag="button-label" text="Press me" color="#ffffff" height="24" alignment="left" style="shadow">
+                <FontData font="Roboto" size="18" style="bold"/>
+            </Label>
         </Button>
 
-        <Button tag="button" width="200" height="24" text="Press me as well" highlight="true">
-            <FontData font="Verdana" size="18" style="bold"/>
+        <Button tag="button" width="200" height="24" highlight="true">
+            <Label tag="button2-label" text="Press me as well" color="#ffffff" height="24" alignment="center" style="shadow">
+                <FontData font="Roboto" size="18" style="bold"/>
+            </Label>
         </Button>
 
-        <Button tag="button" width="200" height="24" text="button 3" highlight="true">
-            <FontData font="Trebuchet MS" size="18" style="bold"/>
+        <Button tag="button" width="200" height="24" highlight="true">
+            <Label tag="button3-button-label" text="button 3" color="#ffffff" height="24" alignment="left" style="shadow">
+                <FontData font="Trebuchet MS" size="18" style="bold"/>
+            </Label>
         </Button>
 
-        <Button tag="button" width="200" height="24" text="four" highlight="true">
-            <FontData font="Verdana" size="18" style="bold"/>
+        <Button tag="button" width="200" height="24"  highlight="true">
+            <Label tag="button4-button-label" text="four" color="#ffffff" height="24" alignment="right" style="shadow">
+                <FontData font="Trebuchet MS" size="18" style="bold"/>
+            </Label>
         </Button>
     </Frame>
 </UI>

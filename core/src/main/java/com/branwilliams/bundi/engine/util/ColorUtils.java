@@ -126,6 +126,14 @@ public enum ColorUtils {
         return new Vector3f((color.getRed() * multiplier) / 255F, (color.getGreen() * multiplier) / 255F, (color.getBlue() * multiplier) / 255F);
     }
 
+    public static int toARGB(Vector4f color) {
+        return toARGB(color.x, color.y, color.z, color.w);
+    }
+
+    public static int toARGB(Vector3f color, float alpha) {
+        return toARGB(color.x, color.y, color.z, alpha);
+    }
+
 
     /**
      * @return A hexadecimal representation of the rgba color values specified (between 0 - 1)
@@ -172,6 +180,14 @@ public enum ColorUtils {
      * */
     public static int toARGB(byte a, byte r, byte g, byte b) {
         return ((0xFF & a) << 24) | ( (0xFF & r) << 16) | ((0xFF & g) << 8) | (0xFF & b);
+    }
+
+    public static int lerp(int fromColor, int toColor, float amount) {
+        float r = Mathf.lerp(redf(fromColor), redf(toColor), amount) / 255F;
+        float g = Mathf.lerp(greenf(fromColor), greenf(toColor), amount) / 255F;
+        float b = Mathf.lerp(bluef(fromColor), bluef(toColor), amount) / 255F;
+        float a = Mathf.lerp(alphaf(fromColor), alphaf(toColor), amount) / 255F;
+        return toARGB(r, g, b, a);
     }
 
     /**

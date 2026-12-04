@@ -1,0 +1,6 @@
+<UI>
+    <!-- Dims whatever is behind a screen: the world while paused, or the menu's background. -->
+    <!-- An empty container takes its layout's size (none) unless told otherwise. -->
+    <Container tag="backdrop" x="0" y="0" width="100%" height="100%" color="#05090d" opacity="{{ backdropOpacity }}"
+               uselayoutsize="false"/>
+</UI>

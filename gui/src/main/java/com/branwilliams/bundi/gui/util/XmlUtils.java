@@ -155,8 +155,25 @@ public enum XmlUtils {
             return defaultText;
         }
 
-        Node attributeNode = attributes.getNamedItem(attribute);
+        Node attributeNode = getAttributeNode(attributes, attribute);
 
         return attributeNode == null ? defaultText : attributeNode.getTextContent();
+    }
+
+    /**
+     * Finds an attribute by name, ignoring case, so that 'componentPadding' and 'componentpadding' are equivalent.
+     * */
+    private static Node getAttributeNode(NamedNodeMap attributes, String attribute) {
+        Node attributeNode = attributes.getNamedItem(attribute);
+        if (attributeNode != null) {
+            return attributeNode;
+        }
+        for (int i = 0; i < attributes.getLength(); i++) {
+            Node node = attributes.item(i);
+            if (attribute.equalsIgnoreCase(node.getNodeName())) {
+                return node;
+            }
+        }
+        return null;
     }
 }

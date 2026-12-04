@@ -10,7 +10,7 @@ import com.branwilliams.bundi.engine.mesh.primitive.SphereMesh;
 import com.branwilliams.bundi.engine.shader.*;
 import com.branwilliams.bundi.engine.shader.dynamic.DynamicShaderProgram;
 import com.branwilliams.bundi.engine.shader.dynamic.VertexFormat;
-import org.joml.Spheref;
+import org.joml.primitives.Spheref;
 import org.joml.Vector4f;
 
 import java.util.function.Supplier;

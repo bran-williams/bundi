@@ -10,7 +10,7 @@ import com.branwilliams.bundi.engine.ecs.AbstractSystem;
 import com.branwilliams.bundi.engine.ecs.EntitySystemManager;
 import com.branwilliams.bundi.engine.ecs.matchers.ClassComponentMatcher;
 import com.branwilliams.bundi.voxel.components.PlayerState;
-import com.branwilliams.bundi.voxel.scene.VoxelScene;
+import com.branwilliams.bundi.voxel.scene.VoxelPlayGameScene;
 import com.branwilliams.bundi.voxel.voxels.Voxel;
 import com.branwilliams.bundi.voxel.voxels.Voxels;
 import org.joml.Vector3f;
@@ -30,7 +30,7 @@ public class PlayerWorldInteractSystem extends AbstractSystem implements MouseLi
 
     private static final int NO_MOUSE = -1;
 
-    private final VoxelScene scene;
+    private final VoxelPlayGameScene scene;
 
     private final Lockable lockable;
 
@@ -46,11 +46,11 @@ public class PlayerWorldInteractSystem extends AbstractSystem implements MouseLi
 
     private AudioSource slipSource;
 
-    public PlayerWorldInteractSystem(VoxelScene scene) {
+    public PlayerWorldInteractSystem(VoxelPlayGameScene scene) {
         this(scene, Lockable.unlocked());
     }
 
-    public PlayerWorldInteractSystem(VoxelScene scene, Lockable lockable) {
+    public PlayerWorldInteractSystem(VoxelPlayGameScene scene, Lockable lockable) {
         super(new ClassComponentMatcher(PlayerState.class));
         this.scene = scene;
         this.scene.addMouseListener(this);

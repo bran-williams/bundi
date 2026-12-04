@@ -26,19 +26,27 @@ public class AtmosphereShaderProgram extends ShaderProgram {
         this.createUniform("projectionMatrix");
         this.createUniform("viewMatrix");
 
-        this.createUniform("directionalLight.direction");
-        this.createUniform("fogDensity");
+        this.createUniform("sunDirection");
         this.createUniform("skyColor");
         this.createUniform("sunColor");
 
+        this.createUniform("viewPos");
+        this.createUniform("fogDensity");
+        this.createUniform("fogColor");
+        this.createUniform("fogHeightFactor");
+
+        this.createUniform("sunPower");
+
         this.validate();
     }
+
 
     public void setProjectionMatrix(Projection projection) {
         this.setUniform("projectionMatrix", projection.toProjectionMatrix());
     }
 
     public void setViewMatrix(Camera camera) {
+        this.setUniform("viewPos", camera.getPosition());
         // Put contents of 'view matrix' into 'copy'.
         copy.set(camera.toViewMatrix());
         // Remove the translations, making it only the rotations.
@@ -48,10 +56,15 @@ public class AtmosphereShaderProgram extends ShaderProgram {
         this.setUniform("viewMatrix", copy);
     }
 
-    public void setAtmosphere(Atmosphere atmosphere) {
-        this.setUniform("directionalLight.direction", atmosphere.getSun().getDirection());
-        this.setUniform("fogDensity", atmosphere.getFog().getDensity());
+    public void setAtmosphere(Atmosphere atmosphere, float sunPower) {
+        this.setUniform("sunDirection", atmosphere.getSun().getDirection());
         this.setUniform("skyColor", atmosphere.getSkyColor());
         this.setUniform("sunColor", atmosphere.getSunColor());
+
+        this.setUniform("fogDensity", atmosphere.getFog().getDensity());
+        this.setUniform("fogColor", atmosphere.getFog().getColor());
+        this.setUniform("fogHeightFactor", atmosphere.getFog().getHeightFactor());
+
+        this.setUniform("sunPower", sunPower);
     }
 }

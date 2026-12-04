@@ -90,13 +90,16 @@ public class Camera {
      * Forces this camera to look at the (world-space) position provided.
      * */
     public void lookAt(float x, float y, float z) {
-        double dx = position.x - x;
-        double dy = position.y - y;
-        double dz = position.z - z;
-        double theta = Math.sqrt(dx * dx + dz * dz);
+        // Direction from this camera to the target.
+        double dx = x - position.x;
+        double dy = y - position.y;
+        double dz = z - position.z;
+        double horizontal = Math.sqrt(dx * dx + dz * dz);
 
-        yaw = (float) (Math.atan2(dz, dx) * 180.0D / Math.PI) - 90.0F;
-        pitch = (float) ((Math.atan2(dy, theta) * 180.0D / Math.PI));
+        // Inverse of the front vector calculation within updateCameraVectors:
+        // front = (cos(yaw) * cos(pitch), sin(pitch), sin(yaw) * cos(pitch))
+        yaw = (float) Math.toDegrees(Math.atan2(dz, dx));
+        pitch = (float) Math.toDegrees(Math.atan2(dy, horizontal));
         updateCameraVectors();
         dirty = true;
     }

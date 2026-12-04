@@ -9,14 +9,17 @@ import com.branwilliams.bundi.engine.mesh.MeshRenderer;
 import com.branwilliams.bundi.engine.shader.*;
 import com.branwilliams.bundi.engine.shader.dynamic.DynamicShaderProgram;
 import com.branwilliams.bundi.engine.shader.dynamic.VertexFormat;
-import com.branwilliams.bundi.voxel.scene.VoxelScene;
+import com.branwilliams.bundi.voxel.scene.VoxelPlayGameScene;
 import com.branwilliams.bundi.voxel.inventory.Item;
 import com.branwilliams.bundi.voxel.inventory.VoxelItem;
 import com.branwilliams.bundi.voxel.render.pipeline.VoxelRenderContext;
 import com.branwilliams.bundi.voxel.voxels.Voxel;
+import com.branwilliams.bundi.voxel.voxels.Voxels;
 import org.joml.Vector3f;
 
 import static org.lwjgl.opengl.GL11.*;
+import static org.lwjgl.opengl.GL13.GL_TEXTURE0;
+import static org.lwjgl.opengl.GL13.glActiveTexture;
 
 /**
  * @author Brandon
@@ -24,38 +27,62 @@ import static org.lwjgl.opengl.GL11.*;
  */
 public class VoxelHandRenderPass extends RenderPass<VoxelRenderContext> {
 
-    private final Camera staticCamera = new Camera();
+//    private final Camera staticCamera = new Camera();
 
     private final Transformable transformable = new Transformation();
 
-    private final VoxelScene scene;
+    private final VoxelPlayGameScene scene;
 
     private DynamicShaderProgram shaderProgram;
 
+//    private ModularShaderProgram shaderProgram;
+//
+//    private Environment environment = new Environment(new Fog(0.025F),
+//            new PointLight[]{}, new DirectionalLight[] {
+//            new DirectionalLight(
+//                    new Vector3f(-0.2F, -1.0F, -0.3F),// direction
+//                    new Vector3f(0.2F),                     // ambient
+//                    new Vector3f(0.4F),                     // diffuse
+//                    new Vector3f(0.5F))                     // specular
+//    }, new SpotLight[]{});
+
+
     private Mesh cubeMesh;
 
-    private Voxel currentVoxel = null;
+    private Voxel currentVoxel = Voxels.dirt;
 
-    public VoxelHandRenderPass(VoxelScene scene) {
+    public VoxelHandRenderPass(VoxelPlayGameScene scene) {
         this.scene = scene;
     }
 
     @Override
     public void init(VoxelRenderContext renderContext, Engine engine, Window window) throws InitializationException {
         try {
-            shaderProgram = new DynamicShaderProgram(VertexFormat.POSITION_UV, DynamicShaderProgram.VIEW_MATRIX);
+//            EnvironmentShaderModule environmentShaderModule = new EnvironmentShaderModule(() -> environment,
+//                    VertexFormat.POSITION_UV_NORMAL, MaterialFormat.DIFFUSE_SAMPLER2D);
+//            shaderProgram = new ModularShaderProgram(VertexFormat.POSITION_UV_NORMAL, MaterialFormat.DIFFUSE_SAMPLER2D,
+//                    Collections.singletonList(environmentShaderModule));
+            shaderProgram = new DynamicShaderProgram(VertexFormat.POSITION_UV);
         } catch (ShaderInitializationException | ShaderUniformException e) {
             e.printStackTrace();
         }
 
-//        transformable.rotate(10, -45, 170);
-        transformable.rotateFromEuler(15, -20, 0);
-        cubeMesh = new Mesh();
+        transformable.rotateFromEuler(0F, 0, 0.1F);
+
+        float minX = -0.25F;
+        float maxX = 0.25F;
+
+        float minY = -0.25F;
+        float maxY = 0.25F;
+
+        float minZ = -0.25F;
+        float maxZ = 0.25F;
+        cubeMesh = scene.getVoxelMeshBuilder().buildVoxelMesh(currentVoxel, minX, maxX, minY, maxY, minZ, maxZ);
     }
 
     @Override
     public void render(VoxelRenderContext renderContext, Engine engine, Window window, double deltaTime) {
-        Vector3f handPos = new Vector3f(1F, 0.15F, -0.25F);
+        Vector3f handPos = new Vector3f(0.6F, -0.55F, -0.75F); // 0.6F, -0.55F, 0.5F for ModularShaderProgram
         Item heldItem = scene.getPlayerState().getInventory().getHeldItem();
 
         if (heldItem instanceof VoxelItem) {
@@ -64,14 +91,16 @@ public class VoxelHandRenderPass extends RenderPass<VoxelRenderContext> {
 
             Voxel voxel = ((VoxelItem) heldItem).getVoxel();
             shaderProgram.bind();
+//            shaderProgram.update(renderContext.getProjection(), staticCamera);
             shaderProgram.setProjectionMatrix(renderContext.getProjection());
-            shaderProgram.setViewMatrix(staticCamera);
             shaderProgram.setModelMatrix(transformable.position(handPos));
+
 
             updateCubeMesh(voxel);
             MeshRenderer.render(cubeMesh, scene.getTexturePack().getMaterial());
 
             ShaderProgram.unbind();
+            glActiveTexture(GL_TEXTURE0);
 
             glEnable(GL_DEPTH_TEST);
             glDepthMask(true);

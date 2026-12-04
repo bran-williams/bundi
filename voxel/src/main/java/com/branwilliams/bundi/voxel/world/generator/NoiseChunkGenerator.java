@@ -8,7 +8,9 @@ import com.branwilliams.bundi.voxel.voxels.Voxel;
 import com.branwilliams.bundi.voxel.voxels.VoxelRegistry;
 import com.branwilliams.bundi.voxel.voxels.Voxels;
 import com.branwilliams.bundi.voxel.world.chunk.ChunkPos;
+import com.branwilliams.bundi.voxel.world.chunk.IntGrid;
 import com.branwilliams.bundi.voxel.world.chunk.VoxelChunk;
+import com.branwilliams.bundi.voxel.world.generator.layers.FlowerGenerator;
 
 import java.util.Random;
 
@@ -21,6 +23,8 @@ public class NoiseChunkGenerator implements VoxelChunkGenerator {
     private static final float TOPSOIL_GENERATION_THRESHOLD = 0.135F;
     private static final float CAVE_GENERATION_THRESHOLD = 0.7F;
 
+    private final FlowerGenerator flowerGenerator;
+
     private final Noise caveNoise;
 
     private final Noise topsoilNoise;
@@ -30,6 +34,7 @@ public class NoiseChunkGenerator implements VoxelChunkGenerator {
     public NoiseChunkGenerator(Noise caveNoise, Noise topsoilNoise) {
         this.caveNoise = caveNoise;
         this.topsoilNoise = topsoilNoise;
+        this.flowerGenerator = new FlowerGenerator();
         this.random = new Random(caveNoise.hashCode());
     }
 
@@ -43,7 +48,7 @@ public class NoiseChunkGenerator implements VoxelChunkGenerator {
         float noiseZ = chunkZ;
 
         float noiseScale = 1F / (Mathf.average(VoxelConstants.CHUNK_X_SIZE, VoxelConstants.CHUNK_Z_SIZE));
-        Grid3i<Voxel> kernel = new Grid3i<>(Voxel[]::new, VoxelConstants.CHUNK_X_SIZE, VoxelConstants.CHUNK_Y_SIZE,
+        IntGrid kernel = new IntGrid(VoxelConstants.CHUNK_X_SIZE, VoxelConstants.CHUNK_Y_SIZE,
                 VoxelConstants.CHUNK_Z_SIZE);
 
         // Ensure the edges of each tile matches.
@@ -60,12 +65,15 @@ public class NoiseChunkGenerator implements VoxelChunkGenerator {
                 for (int k = 0; k < VoxelConstants.CHUNK_Z_SIZE; k++) {
                     float nz = (noiseZ * VoxelConstants.CHUNK_Z_SIZE + k + 1) * noiseScale;
 
-                    Voxel voxel = determineVoxel(kernel, nx, ny, nz, i, j, k);
+                    Voxel voxel = determineVoxel(voxelRegistry, kernel, nx, ny, nz, i, j, k);
 
-                    kernel.setValue(voxel, i, j, k);
+
+                    kernel.setValue(voxelRegistry.getUniqueId(voxel), i, j, k);
                 }
             }
         }
+
+        flowerGenerator.generate(chunkX, chunkZ, voxelRegistry, kernel);
 
         return new VoxelChunk(new ChunkPos(chunkX, chunkZ), kernel);
     }
@@ -76,7 +84,7 @@ public class NoiseChunkGenerator implements VoxelChunkGenerator {
     }
 
 
-    private Voxel determineVoxel(Grid3i<Voxel> kernel, float nx, float ny, float nz, int kernelX, int kernelY,
+    private Voxel determineVoxel(VoxelRegistry voxelRegistry, IntGrid kernel, float nx, float ny, float nz, int kernelX, int kernelY,
                                  int kernelZ) {
         // Gradient in the y-axis
         float gradient = 1F - ((float) kernelY / (float) VoxelConstants.CHUNK_Y_SIZE);
@@ -85,7 +93,7 @@ public class NoiseChunkGenerator implements VoxelChunkGenerator {
         if (kernelY <= 60) {
             voxel = generateCaves(kernel, nx, ny, nz, kernelX, kernelY, kernelZ);
         } else if (gradient * clampNoise((float) topsoilNoise.noise(nx, ny, nz)) > TOPSOIL_GENERATION_THRESHOLD) {
-            voxel = generateTopsoil(kernel, nx, ny, nz, kernelX, kernelY, kernelZ);
+            voxel = generateTopsoil(voxelRegistry, kernel, nx, ny, nz, kernelX, kernelY, kernelZ);
         }
 
         // bottom layer becomes bedrock.
@@ -96,16 +104,16 @@ public class NoiseChunkGenerator implements VoxelChunkGenerator {
         return voxel;
     }
 
-    private Voxel generateCaves(Grid3i<Voxel> kernel, float nx, float ny, float nz, int kernelX, int kernelY,
+    private Voxel generateCaves(IntGrid kernel, float nx, float ny, float nz, int kernelX, int kernelY,
                                   int kernelZ) {
         return clampNoise((float) caveNoise.noise(nx, ny, nz)) > CAVE_GENERATION_THRESHOLD ? Voxels.air : Voxels.stone;
     }
 
-    private Voxel generateTopsoil(Grid3i<Voxel> kernel, float nx, float ny, float nz, int kernelX, int kernelY,
+    private Voxel generateTopsoil(VoxelRegistry voxelRegistry, IntGrid kernel, float nx, float ny, float nz, int kernelX, int kernelY,
                                   int kernelZ) {
         // top block or a block with nothing above it becomes grass.
-        if (kernelY >= VoxelConstants.CHUNK_Y_SIZE - 1 || Voxel.isAir(kernel.getValue(kernelX, kernelY + 1,
-                kernelZ))) {
+        if (kernelY >= VoxelConstants.CHUNK_Y_SIZE - 1 || Voxel.isAir(voxelRegistry.getVoxel(kernel.getValue(kernelX,
+                kernelY + 1, kernelZ)))) {
             return Voxels.grass;
         } else {
             return Voxels.dirt;

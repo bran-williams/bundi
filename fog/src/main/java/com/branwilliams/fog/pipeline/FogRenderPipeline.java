@@ -10,8 +10,10 @@ import com.branwilliams.bundi.engine.mesh.Mesh;
 import com.branwilliams.bundi.engine.shader.Camera;
 import com.branwilliams.bundi.engine.shader.Environment;
 import com.branwilliams.bundi.engine.shader.dynamic.VertexFormat;
-import com.branwilliams.bundi.engine.shader.modular.DynamicEnvironmentRenderPass;
-import com.branwilliams.bundi.engine.shader.modular.EnvironmentRenderPass;
+import com.branwilliams.bundi.engine.shader.modular.ModularRenderPass;
+import com.branwilliams.bundi.engine.shader.modular.OutputTarget;
+import com.branwilliams.bundi.engine.shader.modular.features.FogFeature;
+import com.branwilliams.bundi.engine.shader.modular.features.LightingFeature;
 import com.branwilliams.bundi.gui.pipeline.GuiRenderPass;
 import com.branwilliams.fog.Atmosphere;
 import com.branwilliams.fog.FogScene;
@@ -27,10 +29,11 @@ public class FogRenderPipeline extends RenderPipeline<RenderContext> {
                              Supplier<Atmosphere> atmosphere, Supplier<Mesh> skydome) {
         super(renderContext);
 
-        this.addLast(new EnableWireframeRenderPass(isWireframe));
-        this.addLast(new DynamicEnvironmentRenderPass(fogScene, camera, environment));
+        this.addLast(new EnableWireframeRenderPass<>(isWireframe));
+        this.addLast(new ModularRenderPass<>(fogScene, camera, OutputTarget.DIRECT,
+                new LightingFeature(environment), new FogFeature(environment)));
         this.addLast(new AtmosphereRenderPass<>(camera, atmosphere, skydome));
         this.addLast(new ParticleRenderPass(fogScene, camera, environment));
-        this.addLast(new DisableWireframeRenderPass(isWireframe));
+        this.addLast(new DisableWireframeRenderPass<>(isWireframe));
     }
 }

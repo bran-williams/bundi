@@ -34,12 +34,18 @@ public class LabelRenderer extends AbstractComponentRenderer<Label> {
                 break;
             default:
         }
+        int textHeight = label.getFont() == null ? 0 : label.getFont().getFontHeight();
+        int y = switch (label.getVerticalAlignment()) {
+            case TOP -> label.getY();
+            case CENTER -> label.getY() + (label.getHeight() - textHeight) / 2;
+            case BOTTOM -> label.getY() + label.getHeight() - textHeight;
+        };
         switch (label.getRenderStyle()) {
             case NONE:
-                fontRenderer.drawString(label.getFont(), label.getText(), (int) x, label.getY(), label.getColor().getRGB());
+                fontRenderer.drawString(label.getFont(), label.getText(), (int) x, y, label.getColor().getRGB());
                 break;
             case SHADOW:
-                fontRenderer.drawStringWithShadow(label.getFont(), label.getText(), (int) x, label.getY(), label.getColor().getRGB());
+                fontRenderer.drawStringWithShadow(label.getFont(), label.getText(), (int) x, y, label.getColor().getRGB());
                 break;
         }
     }

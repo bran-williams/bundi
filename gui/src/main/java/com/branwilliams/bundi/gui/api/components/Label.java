@@ -35,6 +35,22 @@ public class Label extends Component {
 
     }
 
+    /**
+     * Where the text sits vertically within the label's height.
+     * */
+    public enum VerticalAlignment {
+        TOP, CENTER, BOTTOM;
+
+        public static VerticalAlignment fromOrDefault(String text, VerticalAlignment defaultValue) {
+            for (VerticalAlignment alignment : values()) {
+                if (alignment.name().equalsIgnoreCase(text)) {
+                    return alignment;
+                }
+            }
+            return defaultValue;
+        }
+    }
+
     public enum RenderStyle {
         SHADOW, NONE;
 
@@ -69,6 +85,8 @@ public class Label extends Component {
 
     private LabelAlignment alignment = LabelAlignment.LEFT;
 
+    private VerticalAlignment verticalAlignment = VerticalAlignment.TOP;
+
     private RenderStyle renderStyle = RenderStyle.NONE;
 
     public Label(String text) {
@@ -89,14 +107,14 @@ public class Label extends Component {
 
     @Override
     public void update() {
-        // TODO Unecessary??
+        // Measures the text again after it changed (setText resets the size), so alignment stays right.
         if (this.font.hasFont() && !this.hasTextSize()) {
             updateTextSize();
         }
     }
 
     private void updateTextSize() {
-        textWidth = font.getStringWidth(text);
+        textWidth = text == null ? 0 : font.getStringWidth(text);
         textHeight = font.getFontHeight();
         if (this.getWidth() < textWidth) {
             this.setWidth(textWidth);
@@ -112,7 +130,7 @@ public class Label extends Component {
      * @return True if this label has it's text size calculated.
      * */
     private boolean hasTextSize() {
-        return textWidth == NO_TEXT_SIZE || textHeight == NO_TEXT_SIZE;
+        return textWidth != NO_TEXT_SIZE && textHeight != NO_TEXT_SIZE;
     }
 
     /**
@@ -129,6 +147,14 @@ public class Label extends Component {
 
     public void setAlignment(LabelAlignment alignment) {
         this.alignment = alignment;
+    }
+
+    public VerticalAlignment getVerticalAlignment() {
+        return verticalAlignment;
+    }
+
+    public void setVerticalAlignment(VerticalAlignment verticalAlignment) {
+        this.verticalAlignment = verticalAlignment;
     }
 
     public int getTextWidth() {

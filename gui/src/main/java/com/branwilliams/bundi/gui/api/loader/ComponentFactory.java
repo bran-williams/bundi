@@ -36,6 +36,9 @@ public abstract class ComponentFactory<T extends Component> implements UIElement
         component.setMinimumWidth(width);
         component.setMinimumHeight(height);
 
+        component.setLayoutWeight(XmlUtils.getAttributeFloat(attributes, "weight", 0F));
+        component.setVisible(XmlUtils.getAttributeBoolean(attributes, "visible", true));
+
 //        int minWidth = XmlUtils.getAttributeInt(attributes, "minWidth", -1);
 //        component.setMinimumWidth(minWidth);
 //

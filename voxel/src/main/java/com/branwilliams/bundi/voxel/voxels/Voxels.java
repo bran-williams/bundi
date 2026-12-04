@@ -6,6 +6,9 @@ import com.branwilliams.bundi.voxel.voxels.impl.LeavesVoxel;
 import java.lang.reflect.Field;
 import java.util.Map;
 
+import static com.branwilliams.bundi.voxel.VoxelConstants.RENDER_MODE_FLOWER;
+import static com.branwilliams.bundi.voxel.VoxelConstants.ZERO_LIGHT;
+
 /**
  * @author Brandon
  * @since July 21, 2019
@@ -39,6 +42,9 @@ public final class Voxels {
     public static final Voxel oak_log        = new Voxel(VoxelIdentifiers.OAK_LOG);
 
     public static final Voxel oak_leaves     = new LeavesVoxel();
+
+    public static final Voxel flower          = new Voxel(VoxelIdentifiers.FLOWER, false, ZERO_LIGHT, RENDER_MODE_FLOWER, false);
+
 
     /***
      * Updates a mapping of voxel-identifiers to the voxel objects defined in this class. The voxels defined in this

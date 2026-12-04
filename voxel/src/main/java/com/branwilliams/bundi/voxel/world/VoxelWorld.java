@@ -12,21 +12,20 @@ import com.branwilliams.bundi.voxel.math.RaycastResult;
 import com.branwilliams.bundi.voxel.render.mesh.ChunkMesh;
 import com.branwilliams.bundi.voxel.util.LightUtils;
 import com.branwilliams.bundi.voxel.voxels.VoxelRegistry;
+import com.branwilliams.bundi.voxel.world.chunk.ChunkLoader;
 import com.branwilliams.bundi.voxel.world.chunk.ChunkPos;
 import com.branwilliams.bundi.voxel.world.chunk.VoxelChunk;
 import com.branwilliams.bundi.voxel.voxels.Voxel;
 import com.branwilliams.bundi.voxel.world.generator.VoxelChunkGenerator;
 import com.branwilliams.bundi.voxel.world.lighting.LightmapUpdater;
+import com.branwilliams.bundi.voxel.world.lighting.SunLightUpdater;
 import com.branwilliams.bundi.voxel.world.storage.ChunkMeshStorage;
 import com.branwilliams.bundi.voxel.world.storage.ChunkStorage;
 import org.joml.Vector3f;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 import java.util.function.Predicate;
 
 import static com.branwilliams.bundi.voxel.VoxelConstants.ZERO_LIGHT;
@@ -51,7 +50,11 @@ public class VoxelWorld implements Destructible {
 
     private LightmapUpdater lightmapUpdater;
 
+    private SunLightUpdater sunLightUpdater;
+
     private Set<ChunkPos> visibleChunks;
+
+    private ChunkLoader chunkLoader;
 
     private EntitySystemManager loadedEntities;
 
@@ -64,8 +67,10 @@ public class VoxelWorld implements Destructible {
         this.chunks = chunks;
         this.chunkMeshStorage = chunkMeshStorage;
         this.lightmapUpdater = new LightmapUpdater();
+        this.sunLightUpdater = new SunLightUpdater();
         this.visibleChunks = new HashSet<>();
         this.loadedEntities = loadedEntities;
+        this.chunkLoader = new ChunkLoader();
         this.playerMatcher = this.loadedEntities.matcher(PlayerState.class, Transformable.class);
     }
 
@@ -76,38 +81,71 @@ public class VoxelWorld implements Destructible {
             getLightmapUpdater().addLightAdditionUpdate(this, blockPosition.x, blockPosition.y, blockPosition.z);
         } else if (voxel.isOpaque()) {
             int removedLight = getChunks().getLightAtPosition(blockPosition.x, blockPosition.y, blockPosition.z);
-            getChunks().setLightAtPosition(ZERO_LIGHT, blockPosition.x, blockPosition.y, blockPosition.z);
-//            int removedLight = LightUtils.decrementByAmount(getChunks().findBrightestNeighbor(blockPosition.x,
-//                    blockPosition.y, blockPosition.z), 1);
+            int sun = LightUtils.unpackSun(removedLight);
+            getChunks().setLightAtPosition(LightUtils.packSun(sun, ZERO_LIGHT), blockPosition.x, blockPosition.y,
+                    blockPosition.z);
             if (LightUtils.hasLight(removedLight)) {
                 getLightmapUpdater().addLightRemovalUpdate(this, blockPosition.x, blockPosition.y, blockPosition.z,
                         removedLight);
             }
         }
+
+        int light = getChunks().getLightAtPosition(blockPosition.x, blockPosition.y, blockPosition.z);
+        if (LightUtils.hasSunLight(light) && voxel.isOpaque()) {
+            getChunks().setLightAtPosition(LightUtils.packSun(ZERO_LIGHT, light), blockPosition.x, blockPosition.y,
+                    blockPosition.z);
+            getSunLightUpdater().addSunLightRemovalUpdate(blockPosition.x, blockPosition.y, blockPosition.z,
+                    LightUtils.unpackSun(light));
+        }
     }
 
     public void updateLightingForVoxelRemoval(Voxel voxel, Vector3f blockPosition) {
+        int light = getChunks().getLightAtPosition(blockPosition.x, blockPosition.y, blockPosition.z);
+        int sun = LightUtils.unpackSun(light);
+
         if (voxel.emitsLight()) {
-            int newLight = LightUtils.removeLight(voxel.getLight(),
-                    getChunks().getLightAtPosition(blockPosition.x, blockPosition.y, blockPosition.z));
+            int newLight = LightUtils.removeLight(voxel.getLight(), light);
             getChunks().setLightAtPosition(newLight, blockPosition.x, blockPosition.y, blockPosition.z);
             getLightmapUpdater().addLightRemovalUpdate(this, blockPosition.x, blockPosition.y, blockPosition.z,
                     voxel.getLight());
+            light = newLight;
         } else if (voxel.isOpaque()) {
             int brightestNeighbor = LightUtils.decrementByAmount(getChunks().findBrightestNeighbor(blockPosition.x,
                     blockPosition.y, blockPosition.z), 1);
             if (LightUtils.hasLight(brightestNeighbor)) {
-                getChunks().setLightAtPosition(brightestNeighbor, blockPosition.x, blockPosition.y,
-                        blockPosition.z);
+                int newLight = LightUtils.packSun(sun, brightestNeighbor);
+                getChunks().setLightAtPosition(newLight, blockPosition.x, blockPosition.y, blockPosition.z);
                 getLightmapUpdater().addLightAdditionUpdate(this, blockPosition.x, blockPosition.y,
                         blockPosition.z);
+                light = newLight;
             }
         }
+
+        int brightestSun = getChunks().findBrightestNeighborSun(blockPosition.x, blockPosition.y, blockPosition.z);
+        if (brightestSun > ZERO_LIGHT && brightestSun > sun) {
+            if (!isSunAboveBrightest(brightestSun, blockPosition.x, blockPosition.y, blockPosition.z)) {
+                brightestSun --;
+            }
+            getChunks().setLightAtPosition(LightUtils.packSun(brightestSun, light), blockPosition.x, blockPosition.y,
+                    blockPosition.z);
+            getSunLightUpdater().addSunLightAdditionUpdate(blockPosition.x, blockPosition.y, blockPosition.z);
+        }
+    }
+
+    private boolean isSunAboveBrightest(int brightestSun, float x, float y, float z) {
+        return LightUtils.unpackSun(getChunks().getLightAtPosition(x, y + 1, z)) >= brightestSun;
+    }
+
+    public void forceUpdateSunlight(VoxelChunk voxelChunk) {
+        sunLightUpdater.updateSunlight(voxelRegistry, this, voxelChunk);
+        sunLightUpdater.propagateSunLightAdditions(this);
     }
 
     public void updateLightmap() {
         lightmapUpdater.propagateLightRemovals(this);
         lightmapUpdater.propagateLightAdditions(this);
+        sunLightUpdater.propagateSunLightRemovals(this);
+        sunLightUpdater.propagateSunLightAdditions(this);
     }
 
     /**
@@ -119,25 +157,37 @@ public class VoxelWorld implements Destructible {
         int chunkZ = ChunkPos.toChunkZ(z);
         unloadChunks(chunkX, chunkZ, radius);
 
+        List<ChunkPos> chunksToLoad = new ArrayList<>();
         for (int i = chunkX - radius; i < chunkX + radius; i++) {
             for (int j = chunkZ - radius; j < chunkZ + radius; j++) {
-                loadChunk(i, j);
+                loadChunk(i, j, chunksToLoad);
             }
+        }
+        startChunkLoadTask(chunksToLoad);
+    }
+
+    public void onChunkFullyLoaded(VoxelChunk voxelChunk) {
+        chunks.loadChunk(voxelChunk.chunkPos, voxelChunk);
+//        sunLightUpdater.updateSunlight(voxelRegistry, voxelChunk);
+//        sunLightUpdater.propagateSunLightAdditions(this); // do this for each chunk when they are first loaded.
+        loadChunkMesh(voxelChunk);
+    }
+
+    private Thread startChunkLoadTask(List<ChunkPos> chunksToLoad) {
+        return chunkLoader.startChunkLoadTask(voxelChunkGenerator, voxelRegistry, chunksToLoad);
+    }
+
+    private void loadChunk(int chunkX, int chunkZ, List<ChunkPos> chunksToLoad) {
+        if (chunks.isLoaded(chunkX, chunkZ)) {
+            VoxelChunk voxelChunk = chunks.getChunk(chunkX, chunkZ);
+            loadChunkMesh(voxelChunk);
+        } else {
+            chunksToLoad.add(new ChunkPos(chunkX, chunkZ));
         }
     }
 
-    private void loadChunk(int i, int j) {
-        VoxelChunk voxelChunk = null;
-
-        if (chunks.isLoaded(i, j)) {
-            voxelChunk = chunks.getChunk(i, j);
-        } else /*if (chunkLoadTimer.hasReach(CHUNK_LOAD_DELAY))*/ {
-            voxelChunk = voxelChunkGenerator.generateChunk(voxelRegistry, i, j);
-            chunks.loadChunk(voxelChunk.chunkPos, voxelChunk);
-//            chunkLoadTimer.reset();
-        }
-
-        if (voxelChunk != null && !visibleChunks.contains(voxelChunk.chunkPos)) {
+    private void loadChunkMesh(VoxelChunk voxelChunk) {
+        if (!visibleChunks.contains(voxelChunk.chunkPos)) {
             visibleChunks.add(voxelChunk.chunkPos);
             chunkMeshStorage.loadChunkMesh(voxelChunk.chunkPos, voxelChunk);
         }
@@ -359,6 +409,14 @@ public class VoxelWorld implements Destructible {
 
     public LightmapUpdater getLightmapUpdater() {
         return lightmapUpdater;
+    }
+
+    public SunLightUpdater getSunLightUpdater() {
+        return sunLightUpdater;
+    }
+
+    public ChunkLoader getChunkLoader() {
+        return chunkLoader;
     }
 
     @Override

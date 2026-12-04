@@ -1,0 +1,34 @@
+<UI>
+    <Import res="cubes/ui/backdrop.xml" backdropOpacity="60%"/>
+
+    <Container tag="confirm_panel" x="28%" y="32%" width="44%" height="36%" color="#14202b" opacity="96%"
+               autolayout="true" uselayoutsize="false">
+        <FlexLayout vertical="true" padding="18" componentpadding="10"/>
+
+        <Label text="{{ title }}" height="44" color="#ffffff" alignment="center" valign="center" style="shadow">
+            <FontData font="Arial" size="32" style="bold"/>
+        </Label>
+        <Label text="{{ message }}" height="28" color="#d0dbe6" alignment="center" valign="center">
+            <FontData font="Arial" size="20" style="plain"/>
+        </Label>
+        <Label text="{{ detail }}" height="24" color="#ffb4a2" alignment="center" valign="center">
+            <FontData font="Arial" size="18" style="plain"/>
+        </Label>
+
+        <Container weight="1" opacity="0%" uselayoutsize="false"/>
+
+        <Container tag="confirm_actions" height="52" opacity="0%" autolayout="true" uselayoutsize="false">
+            <FlexLayout vertical="false" componentpadding="10"/>
+            <Button tag="confirm_button" weight="1" color="{{ confirmColor }}">
+                <Label text="{{ confirmText }}" height="52" color="#ffffff" alignment="center" valign="center">
+                    <FontData font="Arial" size="22" style="bold"/>
+                </Label>
+            </Button>
+            <Button tag="cancel_button" weight="1" color="#4b5d6e">
+                <Label text="Cancel" height="52" color="#ffffff" alignment="center" valign="center">
+                    <FontData font="Arial" size="22" style="bold"/>
+                </Label>
+            </Button>
+        </Container>
+    </Container>
+</UI>

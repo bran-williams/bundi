@@ -278,5 +278,15 @@
       }
     },
     "light": "#09090f"
+  },
+  "flower": {
+    "faces": {
+      "all": {
+        "diffuse": "blocks_hd/flower.png"
+      }
+    },
+    "opaque": "false",
+    "renderMode": 1,
+    "collideable": false
   }
 }

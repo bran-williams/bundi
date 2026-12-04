@@ -3,6 +3,7 @@ package com.branwilliams.bundi.gui.api.layouts;
 import com.branwilliams.bundi.gui.api.Widget;
 import com.branwilliams.bundi.gui.api.Layout;
 
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -20,6 +21,9 @@ public class GridLayout implements Layout<Widget, Widget> {
     private final int componentPadding;
 
     private final boolean forcedSize;
+
+    // When true, the container is divided into equally sized cells rather than sizing cells to their components.
+    private boolean uniform = false;
 
     public GridLayout(int rows, int columns) {
         this(rows, columns, 0);
@@ -46,6 +50,14 @@ public class GridLayout implements Layout<Widget, Widget> {
         this.forcedSize = forcedSize;
     }
 
+    public boolean isUniform() {
+        return uniform;
+    }
+
+    public void setUniform(boolean uniform) {
+        this.uniform = uniform;
+    }
+
     @Override
     public int[] layout(Widget container, List<Widget> components) {
         if (components.size() > columns * rows) {
@@ -66,7 +78,14 @@ public class GridLayout implements Layout<Widget, Widget> {
 //        for (int i = 0; i < columns; i++)
 //            columnWidth[i] = defaultColumnWidth;
 
-        for (int i = 0; i < components.size(); i++) {
+        if (uniform) {
+            int cellWidth = Math.max(0, (container.getWidth() - horizontalPadding * 2 - componentPadding * (columns - 1)) / columns);
+            int cellHeight = Math.max(0, (container.getHeight() - verticalPadding * 2 - componentPadding * (rows - 1)) / rows);
+            Arrays.fill(columnWidth, cellWidth);
+            Arrays.fill(rowHeight, cellHeight);
+        }
+
+        for (int i = 0; !uniform && i < components.size(); i++) {
             Widget component = components.get(i);
 
             // Calculate this component's row and column.
@@ -110,7 +129,9 @@ public class GridLayout implements Layout<Widget, Widget> {
 
 
 
-            if (forcedSize) {
+            if (uniform && forcedSize) {
+                component.setSize(thisColumnsWidth, thisRowsHeight);
+            } else if (forcedSize) {
                 if (component.getWidth() < thisColumnsWidth) {
                     component.setWidth(thisColumnsWidth - horizontalPadding);
                 }

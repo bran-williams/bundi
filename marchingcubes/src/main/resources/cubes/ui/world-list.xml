@@ -1,0 +1,71 @@
+<UI>
+    <Import res="cubes/ui/backdrop.xml" backdropOpacity="0%"/>
+
+    <Container tag="world_panel" x="12%" y="5%" width="76%" height="90%" color="#14202b" opacity="92%"
+               autolayout="true" uselayoutsize="false">
+        <FlexLayout vertical="true" padding="16" componentpadding="10"/>
+
+        <Label text="Select a World" height="56" color="#ffffff" alignment="center" valign="center" style="shadow">
+            <FontData font="Arial" size="40" style="bold"/>
+        </Label>
+
+        <!-- One button per world. Clicking selects it; double-clicking plays it. -->
+        <ScrollableContainer tag="world_list" weight="1" autolayout="true" color="#0b1219" opacity="80%">
+            <ListLayout forcedsize="true" padding="6" componentpadding="6"/>
+            <FOR list="worlds" var="world" index="i">
+                <Button tag="world_{{ i }}" height="64" color="#22313f">
+                    <ListLayout forcedsize="true" padding="6" componentpadding="2"/>
+                    <Label text="{{ world.name }}" height="28" color="#ffffff" valign="center">
+                        <FontData font="Arial" size="24" style="bold"/>
+                    </Label>
+                    <Label text="{{ world.details }}" height="20" color="{{ world.detailsColor }}">
+                        <FontData font="Arial" size="17" style="plain"/>
+                    </Label>
+                </Button>
+            </FOR>
+            <IF var="empty">
+                <Label text="No worlds yet. Create one to start playing." height="48" color="#9fb3c8"
+                       alignment="center" valign="center">
+                    <FontData font="Arial" size="22" style="plain"/>
+                </Label>
+            </IF>
+        </ScrollableContainer>
+
+        <Label tag="status_label" text="{{ status }}" height="24" color="#ffb4a2" alignment="center" valign="center">
+            <FontData font="Arial" size="18" style="plain"/>
+        </Label>
+
+        <Container tag="world_actions" height="52" opacity="0%" autolayout="true" uselayoutsize="false">
+            <FlexLayout vertical="false" componentpadding="10"/>
+            <Button tag="play_button" weight="1" color="#3f7d4f">
+                <Label text="Play Selected World" height="52" color="#ffffff" alignment="center" valign="center">
+                    <FontData font="Arial" size="22" style="bold"/>
+                </Label>
+            </Button>
+            <Button tag="create_button" weight="1" color="#2f5d7c">
+                <Label text="Create New World" height="52" color="#ffffff" alignment="center" valign="center">
+                    <FontData font="Arial" size="22" style="bold"/>
+                </Label>
+            </Button>
+        </Container>
+
+        <Container tag="world_management" height="52" opacity="0%" autolayout="true" uselayoutsize="false">
+            <FlexLayout vertical="false" componentpadding="10"/>
+            <Button tag="edit_button" weight="1" color="#4b5d6e">
+                <Label text="Edit" height="52" color="#ffffff" alignment="center" valign="center">
+                    <FontData font="Arial" size="22" style="bold"/>
+                </Label>
+            </Button>
+            <Button tag="delete_button" weight="1" color="#a8432f">
+                <Label text="Delete" height="52" color="#ffffff" alignment="center" valign="center">
+                    <FontData font="Arial" size="22" style="bold"/>
+                </Label>
+            </Button>
+            <Button tag="cancel_button" weight="1" color="#4b5d6e">
+                <Label text="Cancel" height="52" color="#ffffff" alignment="center" valign="center">
+                    <FontData font="Arial" size="22" style="bold"/>
+                </Label>
+            </Button>
+        </Container>
+    </Container>
+</UI>

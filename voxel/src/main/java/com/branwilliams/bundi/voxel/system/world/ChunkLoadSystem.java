@@ -6,7 +6,7 @@ import com.branwilliams.bundi.engine.ecs.AbstractSystem;
 import com.branwilliams.bundi.engine.ecs.EntitySystemManager;
 import com.branwilliams.bundi.engine.ecs.matchers.ClassComponentMatcher;
 import com.branwilliams.bundi.engine.shader.Transformable;
-import com.branwilliams.bundi.voxel.scene.VoxelScene;
+import com.branwilliams.bundi.voxel.scene.VoxelPlayGameScene;
 import com.branwilliams.bundi.voxel.components.CameraComponent;
 import com.branwilliams.bundi.voxel.components.PlayerState;
 import org.joml.Vector3f;
@@ -17,9 +17,9 @@ import org.joml.Vector3f;
  */
 public class ChunkLoadSystem extends AbstractSystem {
 
-    private final VoxelScene scene;
+    private final VoxelPlayGameScene scene;
 
-    public ChunkLoadSystem(VoxelScene scene) {
+    public ChunkLoadSystem(VoxelPlayGameScene scene) {
         super(new ClassComponentMatcher(Transformable.class, PlayerState.class, CameraComponent.class));
         this.scene = scene;
         scene.getEventManager().subscribe(PhysicsSystem.EntityMoveEvent.class, this::onEntityMove);
@@ -38,6 +38,7 @@ public class ChunkLoadSystem extends AbstractSystem {
     @Override
     public void fixedUpdate(Engine engine, EntitySystemManager entitySystemManager, double deltaTime) {
         scene.getVoxelWorld().updateLightmap();
+        scene.getVoxelWorld().getChunkLoader().forEachChunk(scene.getVoxelWorld()::onChunkFullyLoaded);
     }
 
     private void onEntityMove(PhysicsSystem.EntityMoveEvent event) {

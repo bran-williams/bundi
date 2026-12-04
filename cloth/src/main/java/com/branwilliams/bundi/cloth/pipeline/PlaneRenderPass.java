@@ -8,7 +8,7 @@ import com.branwilliams.bundi.engine.core.pipeline.RenderPass;
 import com.branwilliams.bundi.engine.shader.*;
 import com.branwilliams.bundi.engine.shader.dynamic.DynamicShaderProgram;
 import com.branwilliams.bundi.engine.shader.dynamic.VertexFormat;
-import org.joml.Planef;
+import org.joml.primitives.Planef;
 import org.joml.Vector4f;
 
 import java.util.function.Supplier;

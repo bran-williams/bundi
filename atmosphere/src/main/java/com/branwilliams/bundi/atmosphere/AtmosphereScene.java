@@ -47,7 +47,6 @@ public class AtmosphereScene extends AbstractScene implements KeyListener {
 
     public AtmosphereScene() {
         super("atmosphere");
-        this.addKeyListener(this);
     }
 
     @Override
